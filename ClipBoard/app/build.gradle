@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'com.datapublicm.clipboard'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.datapublicm.clipboard'
+        minSdk 29
+        targetSdk 34
+        versionCode 10101
+        versionName '01.01.01'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
