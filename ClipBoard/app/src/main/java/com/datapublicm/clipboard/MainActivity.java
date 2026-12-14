@@ -9,7 +9,8 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.os.PersistableBundle;
+import android.provider.Settings;
+import android.view.inputmethod.InputMethodManager;
 import android.view.*;
 import android.widget.*;
 import java.text.SimpleDateFormat;
@@ -42,25 +43,19 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();if(!listening){clipboard.addPrimaryClipChangedListener(listener);listening=true;}}
     @Override protected void onPause(){if(listening){clipboard.removePrimaryClipChangedListener(listener);listening=false;}super.onPause();}
-    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)capture();}
+    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused && store!=null){capture();refreshLatest();render();}}
     @Override protected void onDestroy(){if(listening)clipboard.removePrimaryClipChangedListener(listener);store.close();super.onDestroy();}
+    void refreshLatest(){
+        latest="";
+        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT body FROM clips ORDER BY id DESC LIMIT 1",null)){
+            if(c.moveToFirst())latest=c.getString(0);
+        }
+    }
     void capture(){
         if(!active || !hasWindowFocus())return;
-        ClipData clip=clipboard.getPrimaryClip();
-        if(clip==null||clip.getItemCount()==0)return;
-        ClipDescription desc=clip.getDescription();
-        if("ClipBoard:historial".contentEquals(desc.getLabel()==null?"":desc.getLabel()))return;
-        PersistableBundle extras=desc.getExtras();
-        if(extras!=null && extras.getBoolean("android.content.extra.IS_SENSITIVE",false))return;
-        CharSequence raw=clip.getItemAt(0).getText();
-        if(raw==null||raw.length()==0)return;
-        long time=desc.getTimestamp();
-        String text=raw.toString();
-        if(time<started || text.equals(latest))return;
-        ContentValues values=new ContentValues();values.put("copied_at",time);values.put("body",text);
-        if(store.getWritableDatabase().insert("clips",null,values)!=-1){
-            latest=text;render();Toast.makeText(this,"Texto copiado detectado y guardado",Toast.LENGTH_SHORT).show();
-        }
+        boolean saved=ClipCapture.save(this,clipboard,store);
+        refreshLatest();
+        if(saved){render();Toast.makeText(this,"Texto copiado detectado y guardado",Toast.LENGTH_SHORT).show();}
     }
     void toggle(){
         active=!active;
@@ -75,7 +70,7 @@ public class MainActivity extends Activity {
     LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     void add(LinearLayout l,View v,int top){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(top);l.addView(v,p);}
     TextView center(String s,int size,int color,boolean bold){TextView v=text(s,size,color,bold);v.setGravity(Gravity.CENTER);return v;}
-    void showHistory(boolean h){history=h;render();}
+    void showHistory(boolean h){history=h;refreshLatest();render();}
     String exportHistory(){
         StringBuilder out=new StringBuilder();
         SimpleDateFormat format=new SimpleDateFormat("dd/MM/yyyy HH:mm:ss",Locale.getDefault());
@@ -153,7 +148,14 @@ public class MainActivity extends Activity {
             add(body,center("ClipBoard",34,INK,true),20);add(body,center("Monitoreo del portapapeles",17,MUTED,false),4);
             TextView state=center(active?"⏻  Monitoreo activado":"⏻  Monitoreo desactivado",18,active?0xff126329:0xff951c29,true);
             state.setPadding(dp(8),dp(15),dp(8),dp(15));state.setBackground(bg(active?0xffd9f5de:0xfffbe1e6,24));add(body,state,26);
-            add(body,center(active?"Se guarda el texto disponible al volver a ClipBoard. Android limita la captura en segundo plano.":"Activa el monitoreo para guardar los nuevos textos disponibles en el portapapeles.",15,MUTED,false),16);
+            boolean keyboard=ClipCapture.isDefault(this);
+            add(body,center(active?(keyboard?"Teclado ClipBoard seleccionado. Se registran las copias que Android entrega al teclado.":"Monitoreo parcial: selecciona el teclado ClipBoard para intentar registrar copias de otras aplicaciones."):"Activa el monitoreo para guardar nuevos textos. El teclado ClipBoard es opcional.",15,MUTED,false),16);
+            add(body,center(keyboard?"Teclado ClipBoard activo":"Teclado ClipBoard no seleccionado",14,keyboard?GREEN:MUTED,true),12);
+            if(!keyboard){
+                add(body,button("1. Habilitar teclado ClipBoard",14,PURPLE,()->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))),6);
+                add(body,button("2. Seleccionar teclado",14,PURPLE,()->((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()),0);
+            }else add(body,button("Cambiar teclado",14,PURPLE,()->((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()),4);
+            add(body,center("Solo guarda texto copiado, no las teclas pulsadas. Datos locales; se omiten clips marcados como sensibles.",12,MUTED,false),4);
             if(active){
                 LinearLayout card=vertical();card.setPadding(dp(12),dp(12),dp(12),dp(12));card.setBackground(bg(0xffe9e3fb,12));
                 add(card,text("Último texto guardado",15,INK,true),0);
