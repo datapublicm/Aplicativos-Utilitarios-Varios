@@ -1,6 +1,7 @@
 package com.datapublicm.clipboard;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.*;
 import android.database.Cursor;
 import android.database.sqlite.*;
@@ -48,6 +49,7 @@ public class MainActivity extends Activity {
         ClipData clip=clipboard.getPrimaryClip();
         if(clip==null||clip.getItemCount()==0)return;
         ClipDescription desc=clip.getDescription();
+        if("ClipBoard:historial".contentEquals(desc.getLabel()==null?"":desc.getLabel()))return;
         PersistableBundle extras=desc.getExtras();
         if(extras!=null && extras.getBoolean("android.content.extra.IS_SENSITIVE",false))return;
         CharSequence raw=clip.getItemAt(0).getText();
@@ -74,6 +76,58 @@ public class MainActivity extends Activity {
     void add(LinearLayout l,View v,int top){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(top);l.addView(v,p);}
     TextView center(String s,int size,int color,boolean bold){TextView v=text(s,size,color,bold);v.setGravity(Gravity.CENTER);return v;}
     void showHistory(boolean h){history=h;render();}
+    String exportHistory(){
+        StringBuilder out=new StringBuilder();
+        SimpleDateFormat format=new SimpleDateFormat("dd/MM/yyyy HH:mm:ss",Locale.getDefault());
+        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT copied_at,body FROM clips ORDER BY id DESC",null)){
+            while(c.moveToNext()){
+                if(out.length()>0)out.append("\n\n────────────────────\n\n");
+                out.append(format.format(new Date(c.getLong(0)))).append("\n").append(c.getString(1));
+            }
+        }
+        return out.toString();
+    }
+    void copyHistory(){
+        String value=exportHistory();
+        if(value.isEmpty())return;
+        clipboard.setPrimaryClip(ClipData.newPlainText("ClipBoard:historial",value));
+        Toast.makeText(this,"Historial copiado",Toast.LENGTH_SHORT).show();
+    }
+    void shareHistory(){
+        String value=exportHistory();
+        if(value.isEmpty())return;
+        Intent send=new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");send.putExtra(Intent.EXTRA_TEXT,value);
+        startActivity(Intent.createChooser(send,"Compartir historial"));
+    }
+    void clearHistory(){
+        new AlertDialog.Builder(this).setTitle("Limpiar historial")
+            .setMessage("¿Eliminar todos los registros del historial? El portapapeles actual se conservará.")
+            .setNegativeButton("Cancelar",null).setPositiveButton("Limpiar",(dialog,which)->{
+                store.getWritableDatabase().delete("clips",null,null);
+                latest="";started=System.currentTimeMillis()+1;
+                prefs.edit().putLong("started",started).apply();
+                render();
+                Toast.makeText(this,"Historial eliminado",Toast.LENGTH_SHORT).show();
+            }).show();
+    }
+    void historyActions(LinearLayout body){
+        boolean enabled;
+        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT 1 FROM clips LIMIT 1",null)){enabled=c.moveToFirst();}
+        LinearLayout actions=new LinearLayout(this);
+        actions.setGravity(Gravity.CENTER);
+        actions.setPadding(dp(4),dp(4),dp(4),dp(4));
+        actions.setBackground(bg(0xffe7e0ff,12));
+        String[] labels={"Limpiar","Copiar","Compartir"};
+        Runnable[] tasks={this::clearHistory,this::copyHistory,this::shareHistory};
+        for(int i=0;i<3;i++){
+            if(i>0){View sep=new View(this);sep.setBackgroundColor(0xffc8bfdf);actions.addView(sep,new LinearLayout.LayoutParams(dp(1),dp(28)));}
+            TextView action=button(labels[i],14,i==0?0xff951c29:PURPLE,tasks[i]);
+            action.setEnabled(enabled);action.setAlpha(enabled?1f:0.4f);
+            actions.addView(action,new LinearLayout.LayoutParams(0,dp(50),1));
+        }
+        add(body,actions,12);
+    }
     void render(){
         FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(BG);
         LinearLayout layout=vertical();layout.setPadding(dp(18),dp(8),dp(18),dp(12));frame.addView(layout,new FrameLayout.LayoutParams(-1,-1));
@@ -85,6 +139,7 @@ public class MainActivity extends Activity {
         LinearLayout body=vertical();scroll.addView(body);
         if(history){
             TextView info=text("Cada texto nuevo se agrega al historial. Pegar no elimina los registros.",14,INK,false);info.setPadding(dp(14),dp(12),dp(14),dp(12));info.setBackground(bg(0xffe7e0ff,15));add(body,info,8);
+            historyActions(body);
             LinearLayout table=vertical();table.setBackground(bg(Color.WHITE,12));table.setClipToOutline(true);add(body,table,18);
             row(table,"Fecha","Hora","Texto",true);
             try(Cursor c=store.getReadableDatabase().rawQuery("SELECT copied_at,body FROM clips ORDER BY id DESC",null)){
