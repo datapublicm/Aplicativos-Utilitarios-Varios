@@ -2,7 +2,7 @@ name: ClipBoard APK
 on:
   push:
     branches:
-      - 'build/ClipBoard_V01.01.03'
+      - 'build/ClipBoard_V01.01.04'
     paths:
       - 'ClipBoard/**'
       - '.github/workflows/clipboard-apk.yml'
@@ -33,11 +33,11 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK
         run: |
-          cp ClipBoard/app/build/outputs/apk/debug/app-debug.apk ClipBoard_V01.01.03.apk
-          unzip -t ClipBoard_V01.01.03.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose ClipBoard_V01.01.03.apk
-          sha256sum ClipBoard_V01.01.03.apk
+          cp ClipBoard/app/build/outputs/apk/debug/app-debug.apk ClipBoard_V01.01.04.apk
+          unzip -t ClipBoard_V01.01.04.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose ClipBoard_V01.01.04.apk
+          sha256sum ClipBoard_V01.01.04.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ClipBoard_V01.01.03
-          path: ClipBoard_V01.01.03.apk
+          name: ClipBoard_V01.01.04
+          path: ClipBoard_V01.01.04.apk

@@ -22,17 +22,18 @@ public class ClipKeyboard extends InputMethodService {
         clipboard.addPrimaryClipChangedListener(listener);
     }
     void capture(){
-        if(store!=null&&!privateField&&ClipCapture.isDefault(this))ClipCapture.save(this,clipboard,store);
+        if(store!=null&&!privateField&&ClipCapture.isDefault(this))ClipCapture.save(this,clipboard,store,"ime");
     }
     @Override public void onStartInput(EditorInfo info,boolean restarting){
         super.onStartInput(info,restarting);
         int type=info==null?0:info.inputType, cls=type&InputType.TYPE_MASK_CLASS,v=type&InputType.TYPE_MASK_VARIATION;
         privateField=(cls==InputType.TYPE_CLASS_TEXT&&(v==InputType.TYPE_TEXT_VARIATION_PASSWORD||v==InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD||v==InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD))||(cls==InputType.TYPE_CLASS_NUMBER&&v==InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        ClipCapture.privateField=privateField;
         numbers=cls==InputType.TYPE_CLASS_NUMBER||cls==InputType.TYPE_CLASS_PHONE;shift=false;capture();
     }
     @Override public void onStartInputView(EditorInfo info,boolean restarting){super.onStartInputView(info,restarting);if(keys!=null)draw();}
-    @Override public void onFinishInput(){super.onFinishInput();privateField=false;}
-    @Override public void onDestroy(){clipboard.removePrimaryClipChangedListener(listener);store.close();store=null;super.onDestroy();}
+    @Override public void onFinishInput(){super.onFinishInput();privateField=false;ClipCapture.privateField=false;}
+    @Override public void onDestroy(){clipboard.removePrimaryClipChangedListener(listener);store.close();store=null;ClipCapture.privateField=false;super.onDestroy();}
     @Override public View onCreateInputView(){keys=new LinearLayout(this);keys.setOrientation(LinearLayout.VERTICAL);keys.setBackgroundColor(0xffe7e0ff);draw();return keys;}
     int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     void write(String value){InputConnection c=getCurrentInputConnection();if(c!=null)c.commitText(value,1);if(shift&&!numbers){shift=false;draw();}}

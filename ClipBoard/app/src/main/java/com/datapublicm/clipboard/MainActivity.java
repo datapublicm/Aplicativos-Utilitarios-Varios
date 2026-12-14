@@ -9,6 +9,8 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Build;
+import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.view.inputmethod.InputMethodManager;
 import android.view.*;
@@ -41,9 +43,9 @@ public class MainActivity extends Activity {
         try(Cursor c=store.getReadableDatabase().rawQuery("SELECT body FROM clips ORDER BY id DESC LIMIT 1",null)){if(c.moveToFirst())latest=c.getString(0);}
         render();
     }
-    @Override protected void onResume(){super.onResume();if(!listening){clipboard.addPrimaryClipChangedListener(listener);listening=true;}}
+    @Override protected void onResume(){super.onResume();if(!listening){clipboard.addPrimaryClipChangedListener(listener);listening=true;}active=prefs.getBoolean("active",false);if(active)startMonitor();}
     @Override protected void onPause(){if(listening){clipboard.removePrimaryClipChangedListener(listener);listening=false;}super.onPause();}
-    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused && store!=null){capture();refreshLatest();render();}}
+    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused && store!=null){active=prefs.getBoolean("active",false);capture();refreshLatest();render();}}
     @Override protected void onDestroy(){if(listening)clipboard.removePrimaryClipChangedListener(listener);store.close();super.onDestroy();}
     void refreshLatest(){
         latest="";
@@ -53,15 +55,29 @@ public class MainActivity extends Activity {
     }
     void capture(){
         if(!active || !hasWindowFocus())return;
-        boolean saved=ClipCapture.save(this,clipboard,store);
+        boolean saved=ClipCapture.save(this,clipboard,store,"app");
         refreshLatest();
         if(saved){render();Toast.makeText(this,"Texto copiado detectado y guardado",Toast.LENGTH_SHORT).show();}
     }
     void toggle(){
         active=!active;
-        if(active)started=System.currentTimeMillis();
+        if(active){started=System.currentTimeMillis();getSharedPreferences("diagnostics",MODE_PRIVATE).edit().clear().apply();}
         prefs.edit().putBoolean("active",active).putLong("started",started).apply();
+        if(active){
+            if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);
+            else startMonitor();
+        }else stopService(new Intent(this,ClipMonitor.class));
         render();
+    }
+    void startMonitor(){
+        if(!prefs.getBoolean("active",false))return;
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;
+        try{startForegroundService(new Intent(this,ClipMonitor.class));}catch(RuntimeException e){ClipCapture.note(this,"service_error");}
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request==42){startMonitor();render();}
     }
     int dp(float x){return Math.round(x*getResources().getDisplayMetrics().density);}
     GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
@@ -106,6 +122,13 @@ public class MainActivity extends Activity {
                 Toast.makeText(this,"Historial eliminado",Toast.LENGTH_SHORT).show();
             }).show();
     }
+    String diagnostic(){
+        SharedPreferences d=getSharedPreferences("diagnostics",MODE_PRIVATE);
+        return "Servicio: "+(ClipMonitor.running?"activo":"inactivo")+"\nEventos recibidos: "+d.getLong("event",0)+"\nComprobaciones: "+d.getLong("poll",0)+"\nGuardados: "+d.getLong("saved",0)+"\nRepeticiones del mismo evento: "+d.getLong("duplicate",0)+"\nSin texto accesible: "+d.getLong("unavailable",0)+"\nOmitidos (sensibles, antiguos o propios): "+d.getLong("skipped",0)+"\nErrores: "+d.getLong("error",0)+"\nErrores de servicio: "+d.getLong("service_error",0);
+    }
+    int historyCount(){
+        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT COUNT(*) FROM clips",null)){return c.moveToFirst()?c.getInt(0):0;}
+    }
     void historyActions(LinearLayout body){
         boolean enabled;
         try(Cursor c=store.getReadableDatabase().rawQuery("SELECT 1 FROM clips LIMIT 1",null)){enabled=c.moveToFirst();}
@@ -135,6 +158,7 @@ public class MainActivity extends Activity {
         if(history){
             TextView info=text("Cada texto nuevo se agrega al historial. Pegar no elimina los registros.",14,INK,false);info.setPadding(dp(14),dp(12),dp(14),dp(12));info.setBackground(bg(0xffe7e0ff,15));add(body,info,8);
             historyActions(body);
+            add(body,text("Registros: "+historyCount(),14,INK,true),8);
             LinearLayout table=vertical();table.setBackground(bg(Color.WHITE,12));table.setClipToOutline(true);add(body,table,18);
             row(table,"Fecha","Hora","Texto",true);
             try(Cursor c=store.getReadableDatabase().rawQuery("SELECT copied_at,body FROM clips ORDER BY id DESC",null)){
@@ -149,7 +173,7 @@ public class MainActivity extends Activity {
             TextView state=center(active?"⏻  Monitoreo activado":"⏻  Monitoreo desactivado",18,active?0xff126329:0xff951c29,true);
             state.setPadding(dp(8),dp(15),dp(8),dp(15));state.setBackground(bg(active?0xffd9f5de:0xfffbe1e6,24));add(body,state,26);
             boolean keyboard=ClipCapture.isDefault(this);
-            add(body,center(active?(keyboard?"Teclado ClipBoard seleccionado. Se registran las copias que Android entrega al teclado.":"Monitoreo parcial: selecciona el teclado ClipBoard para intentar registrar copias de otras aplicaciones."):"Activa el monitoreo para guardar nuevos textos. El teclado ClipBoard es opcional.",15,MUTED,false),16);
+            add(body,center(active?(keyboard?"Teclado ClipBoard seleccionado. Se registran las copias accesibles con detector y comprobación complementaria.":"Monitoreo parcial: selecciona el teclado ClipBoard para intentar registrar copias de otras aplicaciones."):"Activa el monitoreo para guardar nuevos textos. El teclado ClipBoard es opcional.",15,MUTED,false),16);
             add(body,center(keyboard?"Teclado ClipBoard activo":"Teclado ClipBoard no seleccionado",14,keyboard?GREEN:MUTED,true),12);
             if(!keyboard){
                 add(body,button("1. Habilitar teclado ClipBoard",14,PURPLE,()->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))),6);
@@ -160,9 +184,14 @@ public class MainActivity extends Activity {
                 LinearLayout card=vertical();card.setPadding(dp(12),dp(12),dp(12),dp(12));card.setBackground(bg(0xffe9e3fb,12));
                 add(card,text("Último texto guardado",15,INK,true),0);
                 TextView current=text(latest.isEmpty()?"Sin registros":latest,15,INK,false);current.setTextIsSelectable(true);add(card,current,8);
-                if(!latest.isEmpty())add(card,button("Copiar",14,PURPLE,()->clipboard.setPrimaryClip(ClipData.newPlainText("ClipBoard",latest))),4);
+                if(!latest.isEmpty())add(card,button("Copiar",14,PURPLE,()->clipboard.setPrimaryClip(ClipData.newPlainText("ClipBoard:historial",latest))),4);
                 add(body,card,20);
             }
+            add(body,center("Registros: "+historyCount()+" · Servicio: "+(ClipMonitor.running?"activo":"inactivo"),14,INK,true),10);
+            add(body,button("Diagnóstico del monitoreo",14,PURPLE,()->new AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(diagnostic()).setPositiveButton("Cerrar",null).show()),4);
+            if(active&&!ClipMonitor.running)add(body,button("Activar servicio de monitoreo",14,PURPLE,()->{
+                if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);else startMonitor();
+            }),4);
             add(body,button("Ver historial",16,PURPLE,()->showHistory(true)),18);
             body.setPadding(0,0,0,dp(86));
             TextView fab=button("⏻",38,Color.WHITE,this::toggle);fab.setContentDescription(active?"Desactivar monitoreo":"Activar monitoreo");fab.setBackground(bg(active?GREEN:PURPLE,36));fab.setElevation(dp(5));
