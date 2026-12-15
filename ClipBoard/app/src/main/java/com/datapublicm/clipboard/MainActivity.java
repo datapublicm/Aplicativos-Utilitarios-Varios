@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
     ClipboardManager clipboard;
     SharedPreferences prefs;
     Store store;
-    boolean active, history, listening; Organizer organizer;
+    boolean active, history, listening; Organizer organizer; ScrollView visibleScroll; String visiblePage="";
     String latest="";
     long started;
     final ClipboardManager.OnPrimaryClipChangedListener listener=()->capture();
@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();if(!listening){clipboard.addPrimaryClipChangedListener(listener);listening=true;}active=prefs.getBoolean("active",false);if(active)startMonitor();}
     @Override protected void onPause(){if(listening){clipboard.removePrimaryClipChangedListener(listener);listening=false;}super.onPause();}
-    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused && store!=null){active=prefs.getBoolean("active",false);capture();refreshLatest();if(!history||organizer.canRefresh())render();}}
+    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused && store!=null&&organizer!=null){active=prefs.getBoolean("active",false);capture();refreshLatest();if(!history||organizer.canRefresh())render();}}
     @Override protected void onDestroy(){if(listening)clipboard.removePrimaryClipChangedListener(listener);store.close();super.onDestroy();}
     void refreshLatest(){
         latest="";
@@ -147,10 +147,12 @@ public class MainActivity extends Activity {
         add(body,actions,12);
     }
     void render(){
+        String screen=history?organizer.page+":"+organizer.group:"home";
+        int scrollY=visibleScroll!=null&&screen.equals(visiblePage)?visibleScroll.getScrollY():0;
         FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(BG);
         LinearLayout layout=vertical();layout.setPadding(dp(18),dp(8),dp(18),dp(12));frame.addView(layout,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView menu=button(history?"‹":"☰",26,INK,()->showHistory(!history));menu.setContentDescription(history?"Volver":"Abrir historial");bar.addView(menu,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView menu=button(history?"‹":"☰",26,INK,()->{if(history&&!organizer.back())showHistory(false);else if(!history)showHistory(true);});menu.setContentDescription(history?"Volver":"Abrir historial");bar.addView(menu,new LinearLayout.LayoutParams(dp(48),dp(48)));
         TextView title=text(history?"ClipBoard · V01.01.05":"",19,INK,true);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView more=button("⋮",24,INK,()->{if(history)organizer.openSettings();else showHistory(true);});more.setContentDescription(history?"Configuración":"Ver historial");bar.addView(more,new LinearLayout.LayoutParams(dp(44),dp(48)));layout.addView(bar);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -190,7 +192,7 @@ public class MainActivity extends Activity {
             TextView fab=button("⏻",38,Color.WHITE,this::toggle);fab.setContentDescription(active?"Desactivar monitoreo":"Activar monitoreo");fab.setBackground(bg(active?GREEN:PURPLE,36));fab.setElevation(dp(5));
             FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(dp(66),dp(66),Gravity.BOTTOM|Gravity.END);fp.setMargins(dp(16),dp(16),dp(22),dp(22));frame.addView(fab,fp);
         }
-        setContentView(frame);
+        setContentView(frame);visibleScroll=scroll;visiblePage=screen;scroll.post(()->scroll.scrollTo(0,scrollY));
     }
     void row(LinearLayout table,String date,String hour,String value,boolean header){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.TOP);

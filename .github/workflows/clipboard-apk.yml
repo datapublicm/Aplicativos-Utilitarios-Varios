@@ -28,6 +28,12 @@ jobs:
           if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] || [ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
+      - name: Verify classification and archive schema
+        run: |
+          mkdir -p /tmp/clip-tests
+          javac -d /tmp/clip-tests ClipBoard/app/src/main/java/com/datapublicm/clipboard/Platform.java ClipBoard/tests/PlatformTest.java
+          java -cp /tmp/clip-tests com.datapublicm.clipboard.PlatformTest
+          python3 ClipBoard/tests/archive.py
       - name: Compile
         working-directory: ClipBoard
         run: gradle --no-daemon :app:assembleDebug
