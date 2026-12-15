@@ -24,14 +24,14 @@ public class MainActivity extends Activity {
     ClipboardManager clipboard;
     SharedPreferences prefs;
     Store store;
-    boolean active, history, listening;
+    boolean active, history, listening; Organizer organizer;
     String latest="";
     long started;
     final ClipboardManager.OnPrimaryClipChangedListener listener=()->capture();
     static class Store extends SQLiteOpenHelper {
-        Store(Context context){super(context,"clipboard.db",null,1);}
-        public void onCreate(SQLiteDatabase db){db.execSQL("CREATE TABLE clips (id INTEGER PRIMARY KEY AUTOINCREMENT, copied_at INTEGER NOT NULL, body TEXT NOT NULL)");}
-        public void onUpgrade(SQLiteDatabase db,int a,int b){}
+        Store(Context context){super(context,"clipboard.db",null,2);}
+        public void onCreate(SQLiteDatabase db){db.execSQL("CREATE TABLE clips (id INTEGER PRIMARY KEY AUTOINCREMENT, copied_at INTEGER NOT NULL, body TEXT NOT NULL)");Groups.create(db);}
+        public void onUpgrade(SQLiteDatabase db,int a,int b){if(a<2)Groups.create(db);}
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
@@ -39,13 +39,13 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
         prefs=getSharedPreferences("settings",MODE_PRIVATE);store=new Store(this);
-        active=prefs.getBoolean("active",false); started=prefs.getLong("started",0);
+        active=prefs.getBoolean("active",false); started=prefs.getLong("started",0); organizer=new Organizer(this);
         try(Cursor c=store.getReadableDatabase().rawQuery("SELECT body FROM clips ORDER BY id DESC LIMIT 1",null)){if(c.moveToFirst())latest=c.getString(0);}
         render();
     }
     @Override protected void onResume(){super.onResume();if(!listening){clipboard.addPrimaryClipChangedListener(listener);listening=true;}active=prefs.getBoolean("active",false);if(active)startMonitor();}
     @Override protected void onPause(){if(listening){clipboard.removePrimaryClipChangedListener(listener);listening=false;}super.onPause();}
-    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused && store!=null){active=prefs.getBoolean("active",false);capture();refreshLatest();render();}}
+    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused && store!=null){active=prefs.getBoolean("active",false);capture();refreshLatest();if(!history||organizer.canRefresh())render();}}
     @Override protected void onDestroy(){if(listening)clipboard.removePrimaryClipChangedListener(listener);store.close();super.onDestroy();}
     void refreshLatest(){
         latest="";
@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
         if(!active || !hasWindowFocus())return;
         boolean saved=ClipCapture.save(this,clipboard,store,"app");
         refreshLatest();
-        if(saved){render();Toast.makeText(this,"Texto copiado detectado y guardado",Toast.LENGTH_SHORT).show();}
+        if(saved){if(!history||organizer.canRefresh())render();Toast.makeText(this,"Texto copiado detectado y guardado",Toast.LENGTH_SHORT).show();}
     }
     void toggle(){
         active=!active;
@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
     LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     void add(LinearLayout l,View v,int top){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(top);l.addView(v,p);}
     TextView center(String s,int size,int color,boolean bold){TextView v=text(s,size,color,bold);v.setGravity(Gravity.CENTER);return v;}
-    void showHistory(boolean h){history=h;refreshLatest();render();}
+    void showHistory(boolean h){history=h;if(h)organizer.open("history");refreshLatest();render();}
     String exportHistory(){
         StringBuilder out=new StringBuilder();
         SimpleDateFormat format=new SimpleDateFormat("dd/MM/yyyy HH:mm:ss",Locale.getDefault());
@@ -113,10 +113,10 @@ public class MainActivity extends Activity {
     }
     void clearHistory(){
         new AlertDialog.Builder(this).setTitle("Limpiar historial")
-            .setMessage("¿Eliminar todos los registros del historial? El portapapeles actual se conservará.")
+            .setMessage("¿Eliminar todos los registros del historial inicial? Los registros guardados en grupos y subgrupos se conservarán, así como el portapapeles actual.")
             .setNegativeButton("Cancelar",null).setPositiveButton("Limpiar",(dialog,which)->{
                 store.getWritableDatabase().delete("clips",null,null);
-                latest="";started=System.currentTimeMillis()+1;
+                organizer.selected.clear();latest="";started=System.currentTimeMillis()+1;
                 prefs.edit().putLong("started",started).apply();
                 render();
                 Toast.makeText(this,"Historial eliminado",Toast.LENGTH_SHORT).show();
@@ -151,21 +151,12 @@ public class MainActivity extends Activity {
         LinearLayout layout=vertical();layout.setPadding(dp(18),dp(8),dp(18),dp(12));frame.addView(layout,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
         TextView menu=button(history?"‹":"☰",26,INK,()->showHistory(!history));menu.setContentDescription(history?"Volver":"Abrir historial");bar.addView(menu,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        TextView title=text(history?"Historial del portapapeles":"",19,INK,true);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        TextView more=button("⋮",24,INK,()->showHistory(!history));more.setContentDescription(history?"Volver al inicio":"Ver historial");bar.addView(more,new LinearLayout.LayoutParams(dp(44),dp(48)));layout.addView(bar);
+        TextView title=text(history?"ClipBoard · V01.01.05":"",19,INK,true);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView more=button("⋮",24,INK,()->{if(history)organizer.openSettings();else showHistory(true);});more.setContentDescription(history?"Configuración":"Ver historial");bar.addView(more,new LinearLayout.LayoutParams(dp(44),dp(48)));layout.addView(bar);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout body=vertical();scroll.addView(body);
         if(history){
-            TextView info=text("Cada texto nuevo se agrega al historial. Pegar no elimina los registros.",14,INK,false);info.setPadding(dp(14),dp(12),dp(14),dp(12));info.setBackground(bg(0xffe7e0ff,15));add(body,info,8);
-            historyActions(body);
-            add(body,text("Registros: "+historyCount(),14,INK,true),8);
-            LinearLayout table=vertical();table.setBackground(bg(Color.WHITE,12));table.setClipToOutline(true);add(body,table,18);
-            row(table,"Fecha","Hora","Texto",true);
-            try(Cursor c=store.getReadableDatabase().rawQuery("SELECT copied_at,body FROM clips ORDER BY id DESC",null)){
-                SimpleDateFormat date=new SimpleDateFormat("dd/MM/yyyy",Locale.getDefault()),hour=new SimpleDateFormat("HH:mm:ss",Locale.getDefault());
-                while(c.moveToNext()){Date d=new Date(c.getLong(0));row(table,date.format(d),hour.format(d),c.getString(1),false);}
-                if(c.getCount()==0){TextView empty=center("Sin registros",14,MUTED,false);empty.setPadding(0,dp(20),0,dp(20));table.addView(empty);}
-            }
+            organizer.render(body);
         }else{
             ImageView logo=new ImageView(this);logo.setImageResource(com.datapublicm.clipboard.R.drawable.ic_clipboard);logo.setBackground(bg(0xffe5ddff,28));logo.setClipToOutline(true);
             LinearLayout.LayoutParams icon=new LinearLayout.LayoutParams(dp(88),dp(88));icon.gravity=Gravity.CENTER_HORIZONTAL;icon.topMargin=dp(38);body.addView(logo,icon);
@@ -193,6 +184,8 @@ public class MainActivity extends Activity {
                 if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);else startMonitor();
             }),4);
             add(body,button("Ver historial",16,PURPLE,()->showHistory(true)),18);
+            add(body,button("Grupos guardados",16,PURPLE,()->{history=true;organizer.open("groups");render();}),4);
+            add(body,button("Configuración",14,PURPLE,()->{history=true;organizer.openSettings();}),4);
             body.setPadding(0,0,0,dp(86));
             TextView fab=button("⏻",38,Color.WHITE,this::toggle);fab.setContentDescription(active?"Desactivar monitoreo":"Activar monitoreo");fab.setBackground(bg(active?GREEN:PURPLE,36));fab.setElevation(dp(5));
             FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(dp(66),dp(66),Gravity.BOTTOM|Gravity.END);fp.setMargins(dp(16),dp(16),dp(22),dp(22));frame.addView(fab,fp);
@@ -210,5 +203,5 @@ public class MainActivity extends Activity {
         }
         table.addView(row,new LinearLayout.LayoutParams(-1,-2));View line=new View(this);line.setBackgroundColor(0xffe9e5f3);table.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
     }
-    @Override public void onBackPressed(){if(history)showHistory(false);else super.onBackPressed();}
+    @Override public void onBackPressed(){if(history){if(!organizer.back())showHistory(false);}else super.onBackPressed();}
 }

@@ -50,7 +50,9 @@ final class ClipCapture {
                     if(c.moveToFirst()){prefs.edit().putLong("last_observed",time).apply();return reject(context,"duplicate");}
                 }
                 ContentValues row=new ContentValues();row.put("copied_at",time);row.put("body",value);
-                boolean saved=db.insert("clips",null,row)!=-1;
+                long sourceId=db.insert("clips",null,row);boolean saved=sourceId!=-1;
+                if(saved&&prefs.getBoolean("auto_group",false))Groups.save(db,sourceId,time,value,Groups.autoGroup(db,value));
+                int max=prefs.getInt("history_limit",0);if(saved&&max>0)db.execSQL("DELETE FROM clips WHERE id IN (SELECT id FROM clips ORDER BY id DESC LIMIT -1 OFFSET ?)",new Object[]{max});
                 if(saved){db.setTransactionSuccessful();prefs.edit().putLong("last_observed",time).apply();note(context,"saved");}
                 else note(context,"error");
                 return saved;

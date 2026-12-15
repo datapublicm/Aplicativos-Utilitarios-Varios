@@ -8,3 +8,5 @@ Historial: Limpiar (con confirmación, conserva portapapeles), Copiar y Comparti
 Activación IME: habilitar teclado desde Ajustes, seleccionarlo como predeterminado y activar monitoreo. El botón de cambio de teclado permite volver al anterior. Prueba: copiar tres enlaces distintos sin volver al aplicativo y verificar historial.
 
 V01.01.04: servicio en primer plano con notificación y desactivación explícita, listener adicional y comprobación de metadatos cada 500 ms exclusivamente si ClipBoard es el IME predeterminado. No concede acceso adicional ni recupera textos que Android ya reemplazó. Diagnóstico local sin contenido de copias y contador. Permitir notificaciones para usar servicio. Prueba pendiente en equipo físico: copiar 20 textos distintos y comprobar historial.
+
+V01.01.05: historial inicial, grupos y subgrupos locales, selección múltiple, detección por dominio, guardado manual/automático configurable, búsqueda y movimiento. La migración SQLite conserva clips existentes. Limpiar historial no elimina los guardados. Sin nuevos permisos ni red.
