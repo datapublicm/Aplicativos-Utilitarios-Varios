@@ -8,6 +8,7 @@ import android.media.projection.MediaProjection;
 import android.os.*;
 import android.util.DisplayMetrics;
 import org.json.JSONObject;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.webrtc.*;
 import java.util.Collections;
 
@@ -17,7 +18,8 @@ public class CastService extends Service {
     static final String CHANNEL="screencast_projection",STOP="com.datapublicm.screencast.STOP";
     final Handler main=new Handler(Looper.getMainLooper());
     EglBase egl; PeerConnectionFactory factory; PeerConnection peer; ScreenCapturerAndroid capturer; SurfaceTextureHelper helper; VideoSource source; VideoTrack track;
-    boolean localSet=false,capturing=false,closing=false,connected=false;
+    boolean localSet=false,capturing=false,connected=false; volatile boolean closing=false; String sessionCode,sessionToken; boolean sent=false; int failures=0;
+    final Runnable heartbeat=()->pollSession();
     final Runnable timeout=()->{if(!connected)fail("Tiempo de conexión agotado. Inicia una nueva sesión.");};
     final Runnable disconnected=()->fail("Conexión interrumpida. Inicia una nueva sesión.");
     @Override public void onCreate(){super.onCreate();getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL,"Proyección ScreenCast",NotificationManager.IMPORTANCE_LOW));}
@@ -31,10 +33,11 @@ public class CastService extends Service {
         if(running)return START_NOT_STICKY;
         try{
             Intent permission=intent.getParcelableExtra("permission");String offer=intent.getStringExtra("offer");
-            if(permission==null||offer==null)throw new IllegalArgumentException("Falta autorización");
+            sessionCode=intent.getStringExtra("code");sessionToken=intent.getStringExtra("token");
+            if(permission==null||offer==null||sessionCode==null||sessionToken==null)throw new IllegalArgumentException("Falta autorización");
             startForeground(12,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
             running=true;answer="";status="Preparando receptor WebRTC";
-            setup(permission,new JSONObject(offer).getString("sdp"));main.postDelayed(timeout,180000);
+            setup(permission,offer);main.postDelayed(timeout,180000);main.postDelayed(heartbeat,3000);
         }catch(Exception|LinkageError e){fail("No se pudo iniciar: "+e.getClass().getSimpleName()+": "+e.getMessage());}
         return START_NOT_STICKY;
     }
@@ -87,13 +90,20 @@ public class CastService extends Service {
         if(closing||peer==null||!localSet||!answer.isEmpty())return;
         SessionDescription s=peer.getLocalDescription();if(s==null)return;
         if(peer.iceGatheringState()!=PeerConnection.IceGatheringState.COMPLETE&&!s.description.contains("a=candidate:"))return;
-        try{answer=new JSONObject().put("type","answer").put("sdp",s.description).toString();status=connected?"Transmitiendo pantalla":"Respuesta lista. Envíala al portal y pulsa Conectar.";}catch(Exception e){fail("Error al generar respuesta");}
+        answer=s.description;
+        Signal.worker.execute(()->{try{Signal.call("answer",sessionCode,sessionToken,answer);main.post(()->{if(!closing){sent=true;if(!connected)status="Conectando con el portal";}});}catch(Exception e){main.post(()->{if(!closing)fail("Error al vincular: "+e.getMessage());});}});
+    }
+    void pollSession(){
+        if(closing)return;
+        Signal.worker.execute(()->{try{Signal.call("poll",sessionCode,sessionToken,null);main.post(()->{if(!closing){failures=0;main.postDelayed(heartbeat,5000);}});}
+        catch(Signal.Rejected e){main.post(()->{if(!closing)fail(e.getMessage());});}
+        catch(Exception e){main.post(()->{if(!closing){if(++failures>=3)fail("Se perdió conexión con el portal");else main.postDelayed(heartbeat,5000);}});}});
     }
     int[] size(){DisplayMetrics dm=new DisplayMetrics();getSystemService(android.view.WindowManager.class).getDefaultDisplay().getRealMetrics(dm);float scale=Math.min(1f,1280f/Math.max(dm.widthPixels,dm.heightPixels));return new int[]{Math.max(2,((int)(dm.widthPixels*scale))/2*2),Math.max(2,((int)(dm.heightPixels*scale))/2*2)};}
     @Override public void onConfigurationChanged(Configuration cfg){super.onConfigurationChanged(cfg);if(capturing&&!closing&&capturer!=null){int[] s=size();try{capturer.changeCaptureFormat(s[0],s[1],20);}catch(RuntimeException e){fail("Cambió la orientación. Inicia una nueva sesión.");}}}
     void fail(String message){if(closing)return;status=message;stopSelf();}
     @Override public void onDestroy(){
-        closing=true;main.removeCallbacksAndMessages(null);
+        closing=true;main.removeCallbacksAndMessages(null);Signal.close(sessionCode,sessionToken);
         if(capturer!=null){try{if(capturing)capturer.stopCapture();}catch(Exception ignored){}try{capturer.dispose();}catch(Exception ignored){}}
         if(peer!=null){peer.close();peer.dispose();}if(track!=null)track.dispose();if(source!=null)source.dispose();if(helper!=null)helper.dispose();if(factory!=null)factory.dispose();if(egl!=null)egl.release();
         running=false;answer="";if(status.startsWith("Transmitiendo")||status.startsWith("Respuesta")||status.startsWith("Preparando")||status.equals("Conectando")||status.equals("Reconectando"))status="Proyección detenida";
