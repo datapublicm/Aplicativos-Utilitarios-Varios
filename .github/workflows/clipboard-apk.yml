@@ -2,7 +2,7 @@ name: ClipBoard APK
 on:
   push:
     branches:
-      - 'build/ClipBoard_V01.01.05'
+      - 'build/ClipBoard_V01.01.06'
     paths:
       - 'ClipBoard/**'
       - '.github/workflows/clipboard-apk.yml'
@@ -34,16 +34,20 @@ jobs:
           javac -d /tmp/clip-tests ClipBoard/app/src/main/java/com/datapublicm/clipboard/Platform.java ClipBoard/tests/PlatformTest.java
           java -cp /tmp/clip-tests com.datapublicm.clipboard.PlatformTest
           python3 ClipBoard/tests/archive.py
+          javac -d /tmp/clip-tests ClipBoard/app/src/main/java/com/datapublicm/clipboard/FileCodec.java ClipBoard/tests/FileCodecTest.java
+          java -cp /tmp/clip-tests com.datapublicm.clipboard.FileCodecTest
+          python3 -m pip install --quiet openpyxl
+          python3 ClipBoard/tests/excel.py
       - name: Compile
         working-directory: ClipBoard
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK
         run: |
-          cp ClipBoard/app/build/outputs/apk/debug/app-debug.apk ClipBoard_V01.01.05.apk
-          unzip -t ClipBoard_V01.01.05.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose ClipBoard_V01.01.05.apk
-          sha256sum ClipBoard_V01.01.05.apk
+          cp ClipBoard/app/build/outputs/apk/debug/app-debug.apk ClipBoard_V01.01.06.apk
+          unzip -t ClipBoard_V01.01.06.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose ClipBoard_V01.01.06.apk
+          sha256sum ClipBoard_V01.01.06.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ClipBoard_V01.01.05
-          path: ClipBoard_V01.01.05.apk
+          name: ClipBoard_V01.01.06
+          path: ClipBoard_V01.01.06.apk

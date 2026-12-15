@@ -20,11 +20,11 @@ import java.util.Date;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    final int BG=0xfff5f2ff, PURPLE=0xff4932a3, INK=0xff221b39, GREEN=0xff168638, MUTED=0xff554f69;
+    final int BG=0xfff1f7f3, PURPLE=0xff087a39, INK=0xff173528, GREEN=0xff168638, MUTED=0xff53645a;
     ClipboardManager clipboard;
     SharedPreferences prefs;
     Store store;
-    boolean active, history, listening; Organizer organizer; ScrollView visibleScroll; String visiblePage="";
+    boolean active, history, listening; Organizer organizer; Transfer transfer; ScrollView visibleScroll; String visiblePage="";
     String latest="";
     long started;
     final ClipboardManager.OnPrimaryClipChangedListener listener=()->capture();
@@ -35,17 +35,19 @@ public class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setStatusBarColor(0xff075a2b); getWindow().setNavigationBarColor(BG);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
         prefs=getSharedPreferences("settings",MODE_PRIVATE);store=new Store(this);
-        active=prefs.getBoolean("active",false); started=prefs.getLong("started",0); organizer=new Organizer(this);
+        active=prefs.getBoolean("active",false); started=prefs.getLong("started",0); organizer=new Organizer(this);transfer=new Transfer(this);
         try(Cursor c=store.getReadableDatabase().rawQuery("SELECT body FROM clips ORDER BY id DESC LIMIT 1",null)){if(c.moveToFirst())latest=c.getString(0);}
-        render();
+        render();if(state==null)getWindow().getDecorView().post(()->transfer.receive(getIntent()));
     }
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);transfer.receive(intent);}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);transfer.result(request,result,data);}
     @Override protected void onResume(){super.onResume();if(!listening){clipboard.addPrimaryClipChangedListener(listener);listening=true;}active=prefs.getBoolean("active",false);if(active)startMonitor();}
     @Override protected void onPause(){if(listening){clipboard.removePrimaryClipChangedListener(listener);listening=false;}super.onPause();}
-    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused && store!=null&&organizer!=null){active=prefs.getBoolean("active",false);capture();refreshLatest();if(!history||organizer.canRefresh())render();}}
+    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused && store!=null&&organizer!=null){active=prefs.getBoolean("active",false);capture();refreshLatest();if(organizer.canRefresh())render();}}
     @Override protected void onDestroy(){if(listening)clipboard.removePrimaryClipChangedListener(listener);store.close();super.onDestroy();}
     void refreshLatest(){
         latest="";
@@ -135,11 +137,11 @@ public class MainActivity extends Activity {
         LinearLayout actions=new LinearLayout(this);
         actions.setGravity(Gravity.CENTER);
         actions.setPadding(dp(4),dp(4),dp(4),dp(4));
-        actions.setBackground(bg(0xffe7e0ff,12));
+        actions.setBackground(bg(0xffe4f2e8,12));
         String[] labels={"Limpiar","Copiar","Compartir"};
         Runnable[] tasks={this::clearHistory,this::copyHistory,this::shareHistory};
         for(int i=0;i<3;i++){
-            if(i>0){View sep=new View(this);sep.setBackgroundColor(0xffc8bfdf);actions.addView(sep,new LinearLayout.LayoutParams(dp(1),dp(28)));}
+            if(i>0){View sep=new View(this);sep.setBackgroundColor(0xffc2d8c8);actions.addView(sep,new LinearLayout.LayoutParams(dp(1),dp(28)));}
             TextView action=button(labels[i],14,i==0?0xff951c29:PURPLE,tasks[i]);
             action.setEnabled(enabled);action.setAlpha(enabled?1f:0.4f);
             actions.addView(action,new LinearLayout.LayoutParams(0,dp(50),1));
@@ -151,59 +153,48 @@ public class MainActivity extends Activity {
         int scrollY=visibleScroll!=null&&screen.equals(visiblePage)?visibleScroll.getScrollY():0;
         FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(BG);
         LinearLayout layout=vertical();layout.setPadding(dp(18),dp(8),dp(18),dp(12));frame.addView(layout,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView menu=button(history?"‹":"☰",26,INK,()->{if(history&&!organizer.back())showHistory(false);else if(!history)showHistory(true);});menu.setContentDescription(history?"Volver":"Abrir historial");bar.addView(menu,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        TextView title=text(history?"ClipBoard · V01.01.05":"",19,INK,true);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        TextView more=button("⋮",24,INK,()->{if(history)organizer.openSettings();else showHistory(true);});more.setContentDescription(history?"Configuración":"Ver historial");bar.addView(more,new LinearLayout.LayoutParams(dp(44),dp(48)));layout.addView(bar);
+        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setBackground(bg(0xff075a2b,12));
+        TextView menu=button(history?"‹":"☰",26,Color.WHITE,()->{if(history&&!organizer.back())showHistory(false);else if(!history)showHistory(true);});menu.setContentDescription(history?"Volver":"Abrir historial");bar.addView(menu,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView title=text(history?organizer.screenTitle():"ClipBoard · V01.01.06",19,Color.WHITE,true);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView more=button("⋮",24,Color.WHITE,()->{history=true;organizer.openSettings();});more.setContentDescription(history?"Configuración":"Ver historial");bar.addView(more,new LinearLayout.LayoutParams(dp(44),dp(48)));layout.addView(bar);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout body=vertical();scroll.addView(body);
         if(history){
             organizer.render(body);
         }else{
-            ImageView logo=new ImageView(this);logo.setImageResource(com.datapublicm.clipboard.R.drawable.ic_clipboard);logo.setBackground(bg(0xffe5ddff,28));logo.setClipToOutline(true);
-            LinearLayout.LayoutParams icon=new LinearLayout.LayoutParams(dp(88),dp(88));icon.gravity=Gravity.CENTER_HORIZONTAL;icon.topMargin=dp(38);body.addView(logo,icon);
-            add(body,center("ClipBoard",34,INK,true),20);add(body,center("Monitoreo del portapapeles",17,MUTED,false),4);
-            TextView state=center(active?"⏻  Monitoreo activado":"⏻  Monitoreo desactivado",18,active?0xff126329:0xff951c29,true);
-            state.setPadding(dp(8),dp(15),dp(8),dp(15));state.setBackground(bg(active?0xffd9f5de:0xfffbe1e6,24));add(body,state,26);
-            boolean keyboard=ClipCapture.isDefault(this);
-            add(body,center(active?(keyboard?"Teclado ClipBoard seleccionado. Se registran las copias accesibles con detector y comprobación complementaria.":"Monitoreo parcial: selecciona el teclado ClipBoard para intentar registrar copias de otras aplicaciones."):"Activa el monitoreo para guardar nuevos textos. El teclado ClipBoard es opcional.",15,MUTED,false),16);
-            add(body,center(keyboard?"Teclado ClipBoard activo":"Teclado ClipBoard no seleccionado",14,keyboard?GREEN:MUTED,true),12);
-            if(!keyboard){
-                add(body,button("1. Habilitar teclado ClipBoard",14,PURPLE,()->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))),6);
-                add(body,button("2. Seleccionar teclado",14,PURPLE,()->((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()),0);
-            }else add(body,button("Cambiar teclado",14,PURPLE,()->((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()),4);
-            add(body,center("Solo guarda texto copiado, no las teclas pulsadas. Datos locales; se omiten clips marcados como sensibles.",12,MUTED,false),4);
-            if(active){
-                LinearLayout card=vertical();card.setPadding(dp(12),dp(12),dp(12),dp(12));card.setBackground(bg(0xffe9e3fb,12));
-                add(card,text("Último texto guardado",15,INK,true),0);
-                TextView current=text(latest.isEmpty()?"Sin registros":latest,15,INK,false);current.setTextIsSelectable(true);add(card,current,8);
-                if(!latest.isEmpty())add(card,button("Copiar",14,PURPLE,()->clipboard.setPrimaryClip(ClipData.newPlainText("ClipBoard:historial",latest))),4);
-                add(body,card,20);
-            }
-            add(body,center("Registros: "+historyCount()+" · Servicio: "+(ClipMonitor.running?"activo":"inactivo"),14,INK,true),10);
-            add(body,button("Diagnóstico del monitoreo",14,PURPLE,()->new AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(diagnostic()).setPositiveButton("Cerrar",null).show()),4);
-            if(active&&!ClipMonitor.running)add(body,button("Activar servicio de monitoreo",14,PURPLE,()->{
-                if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);else startMonitor();
-            }),4);
-            add(body,button("Ver historial",16,PURPLE,()->showHistory(true)),18);
-            add(body,button("Grupos guardados",16,PURPLE,()->{history=true;organizer.open("groups");render();}),4);
-            add(body,button("Configuración",14,PURPLE,()->{history=true;organizer.openSettings();}),4);
-            body.setPadding(0,0,0,dp(86));
-            TextView fab=button("⏻",38,Color.WHITE,this::toggle);fab.setContentDescription(active?"Desactivar monitoreo":"Activar monitoreo");fab.setBackground(bg(active?GREEN:PURPLE,36));fab.setElevation(dp(5));
-            FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(dp(66),dp(66),Gravity.BOTTOM|Gravity.END);fp.setMargins(dp(16),dp(16),dp(22),dp(22));frame.addView(fab,fp);
+            home(body);
         }
         setContentView(frame);visibleScroll=scroll;visiblePage=screen;scroll.post(()->scroll.scrollTo(0,scrollY));
     }
+    int count(String sql){try(Cursor c=store.getReadableDatabase().rawQuery(sql,null)){return c.moveToFirst()?c.getInt(0):0;}}
+    void go(String page){history=true;organizer.open(page);render();}
+    LinearLayout homeCard(){LinearLayout l=vertical();l.setPadding(dp(12),dp(12),dp(12),dp(12));l.setBackground(bg(Color.WHITE,14));l.setElevation(dp(1));return l;}
+    void tiles(LinearLayout b,String[] labels,Runnable[] tasks,boolean primary){LinearLayout r=new LinearLayout(this);for(int i=0;i<labels.length;i++){TextView t=button(labels[i],14,primary?Color.WHITE:PURPLE,tasks[i]);t.setBackground(bg(primary?0xff087a39:0xffe4f2e8,12));t.setPadding(dp(3),dp(7),dp(3),dp(7));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(72),1);p.setMargins(dp(3),0,dp(3),0);r.addView(t,p);}add(b,r,9);}
+    void home(LinearLayout b){
+        LinearLayout status=homeCard(),line=new LinearLayout(this);line.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout labels=vertical();add(labels,text(active?"Monitoreo activado":"Monitoreo desactivado",19,active?GREEN:0xff951c29,true),0);add(labels,text("Captura automática de textos y enlaces",12,MUTED,false),3);line.addView(labels,new LinearLayout.LayoutParams(0,-2,1));Switch sw=new Switch(this);sw.setChecked(active);sw.setOnCheckedChangeListener((v,c)->toggle());line.addView(sw);add(status,line,0);
+        boolean keyboard=ClipCapture.isDefault(this);add(status,center(keyboard?"Teclado ClipBoard: activo":"Teclado ClipBoard: no seleccionado",14,keyboard?GREEN:MUTED,true),12);
+        if(!keyboard){add(status,button("Habilitar teclado ClipBoard",13,PURPLE,()->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))),2);add(status,button("Seleccionar teclado",13,PURPLE,()->((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()),0);}
+        else add(status,button("Cambiar teclado",13,PURPLE,()->((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()),0);
+        add(status,text("Servicio: "+(ClipMonitor.running?"activo":"inactivo"),12,MUTED,true),3);add(b,status,12);
+        LinearLayout stats=new LinearLayout(this);String[] nums={""+historyCount(),""+count("SELECT COUNT(*) FROM clip_groups WHERE parent=0"),""+count("SELECT COUNT(*) FROM clip_groups WHERE parent<>0")},titles={"Registros","Grupos","Subgrupos"};for(int i=0;i<3;i++){LinearLayout tile=homeCard();add(tile,center(nums[i],25,PURPLE,true),0);add(tile,center(titles[i],12,MUTED,true),2);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),0,dp(3),0);stats.addView(tile,lp);}add(b,stats,12);
+        LinearLayout last=homeCard();add(last,text("Último texto guardado",16,INK,true),0);java.util.ArrayList<Organizer.Item> items=organizer.load(false,0,false,null);if(items.isEmpty())add(last,text("Sin registros",14,MUTED,false),8);else{Organizer.Item item=items.get(0);LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);organizer.icon(r,Platform.detect(item.body),PURPLE,40);LinearLayout col=vertical();TextView val=text(item.body,14,INK,false);val.setMaxLines(3);val.setEllipsize(android.text.TextUtils.TruncateAt.END);add(col,val,0);add(col,text(new SimpleDateFormat("dd/MM/yyyy HH:mm:ss",Locale.getDefault()).format(new Date(item.date)),11,MUTED,false),4);r.addView(col,new LinearLayout.LayoutParams(0,-2,1));add(last,r,10);java.util.ArrayList<Organizer.Item> one=new java.util.ArrayList<>();one.add(item);organizer.actions(last,new String[]{"Copiar","Guardar","Agrupar"},new Runnable[]{()->clipboard.setPrimaryClip(ClipData.newPlainText("ClipBoard:historial",item.body)),()->organizer.saveDialog(one),()->organizer.saveDialog(one)});}add(b,last,12);
+        tiles(b,new String[]{"Historial","Grupos","Exportar"},new Runnable[]{()->go("history"),()->go("groups"),()->transfer.source()},true);
+        tiles(b,new String[]{"Importar","Buscar","Configuración"},new Runnable[]{()->transfer.importMenu(-1),()->go("search"),()->{history=true;organizer.openSettings();}},false);
+        add(b,button("Diagnóstico del monitoreo",13,PURPLE,()->new AlertDialog.Builder(this).setTitle("Diagnóstico").setMessage(diagnostic()).setPositiveButton("Cerrar",null).show()),6);
+        if(active&&!ClipMonitor.running)add(b,button("Activar servicio de monitoreo",13,PURPLE,()->{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);else startMonitor();}),4);
+        add(b,center("Datos locales. No se registran pulsaciones ni clips marcados como sensibles.",12,MUTED,false),8);
+    }
     void row(LinearLayout table,String date,String hour,String value,boolean header){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.TOP);
-        row.setBackgroundColor(header?0xffe6dfff:Color.WHITE);
+        row.setBackgroundColor(header?0xffe4f2e8:Color.WHITE);
         String[] values={date,hour,value};float[] weights={1.1f,0.9f,2.1f};
         for(int i=0;i<3;i++){
             TextView t=text(values[i],header?13:12,INK,header);t.setPadding(dp(6),dp(10),dp(6),dp(10));
             if(i==2&&!header)t.setTextIsSelectable(true);
             row.addView(t,new LinearLayout.LayoutParams(0,-2,weights[i]));
         }
-        table.addView(row,new LinearLayout.LayoutParams(-1,-2));View line=new View(this);line.setBackgroundColor(0xffe9e5f3);table.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
+        table.addView(row,new LinearLayout.LayoutParams(-1,-2));View line=new View(this);line.setBackgroundColor(0xffdfeae2);table.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
     }
     @Override public void onBackPressed(){if(history){if(!organizer.back())showHistory(false);}else super.onBackPressed();}
 }

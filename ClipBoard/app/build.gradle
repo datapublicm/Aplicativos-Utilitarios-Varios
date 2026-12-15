@@ -6,8 +6,8 @@ android {
         applicationId 'com.datapublicm.clipboard'
         minSdk 29
         targetSdk 34
-        versionCode 10105
-        versionName '01.01.05'
+        versionCode 10106
+        versionName '01.01.06'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

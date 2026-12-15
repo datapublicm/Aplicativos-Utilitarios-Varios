@@ -10,3 +10,5 @@ Activación IME: habilitar teclado desde Ajustes, seleccionarlo como predetermin
 V01.01.04: servicio en primer plano con notificación y desactivación explícita, listener adicional y comprobación de metadatos cada 500 ms exclusivamente si ClipBoard es el IME predeterminado. No concede acceso adicional ni recupera textos que Android ya reemplazó. Diagnóstico local sin contenido de copias y contador. Permitir notificaciones para usar servicio. Prueba pendiente en equipo físico: copiar 20 textos distintos y comprobar historial.
 
 V01.01.05: historial inicial, grupos y subgrupos locales, selección múltiple, detección por dominio, guardado manual/automático configurable, búsqueda y movimiento. La migración SQLite conserva clips existentes. Limpiar historial no elimina los guardados. Sin nuevos permisos ni red.
+
+V01.01.06: diseño verde, inicio compacto, exportación listado/TXT/CSV/XLSX/clipjson, almacenamiento mediante selector Android, compartir archivos mediante URI temporal, importación desde selector o ACTION_SEND, vista previa, destino y duplicados por contenido. Sin permisos de red. Se conserva esquema v2 y captura V01.01.05.
