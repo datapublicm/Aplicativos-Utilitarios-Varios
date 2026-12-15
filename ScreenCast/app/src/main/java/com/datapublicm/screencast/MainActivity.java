@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         copy=button("Copiar respuesta",()->{((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("ScreenCast respuesta",CastService.answer));Toast.makeText(this,"Respuesta copiada",Toast.LENGTH_SHORT).show();});add(body,copy,6);
         share=button("Compartir respuesta",()->startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,CastService.answer),"Enviar respuesta al receptor")));add(body,share,4);
         stop=button("Detener proyección",()->{stopService(new Intent(this,CastService.class));refresh();});stop.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffa52535));add(body,stop,16);
-        add(body,text("Versión 01.01.01 · Video sin audio ni grabación. Solo transmite después de tu autorización; puedes detener la sesión desde la notificación.",12,MUTED),14);
+        add(body,text("Versión 01.01.02 · Video sin audio ni grabación. Solo transmite después de tu autorización; puedes detener la sesión desde la notificación.",12,MUTED),14);
         refresh();
     }
     void begin(){
