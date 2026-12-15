@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'com.datapublicm.screencast'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.datapublicm.screencast'
+        minSdk 29
+        targetSdk 34
+        versionCode 10101
+        versionName '01.01.01'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'io.github.webrtc-sdk:android:137.7151.03' }
