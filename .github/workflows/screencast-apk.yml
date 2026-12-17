@@ -49,3 +49,45 @@ jobs:
         with:
           name: ScreenCast_V01.01.05
           path: ScreenCast_V01.01.05.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Windows receiver
+        shell: powershell
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /out:ScreenCast_Receiver_V01.01.05.exe ScreenCast/windows/Receiver.cs
+          if ($LASTEXITCODE -ne 0) { throw "Compilation failed" }
+          $p = Start-Process -FilePath (Resolve-Path ScreenCast_Receiver_V01.01.05.exe).Path -ArgumentList '--test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Protocol test failed: $($p.ExitCode)" }
+          Write-Host "Windows receiver handshake, invalid code, JPEG frame and length validation passed"
+          Get-FileHash ScreenCast_Receiver_V01.01.05.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScreenCast_Receiver_V01.01.05
+          path: ScreenCast_Receiver_V01.01.05.exe
+
+  publish:
+    needs: [build, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ScreenCast_V01.01.05
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: ScreenCast_Receiver_V01.01.05
+          path: dist
+      - name: Publish versioned binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum ScreenCast_V01.01.05.apk ScreenCast_Receiver_V01.01.05.exe > SHA256SUMS.txt
+          gh release create ScreenCast-V01.01.05 --target "$GITHUB_SHA" --title 'ScreenCast V01.01.05' --notes 'Bluetooth RFCOMM experimental, receptor Windows portátil. Se conservan Internet y Wi-Fi local. Prueba física pendiente. EXE sin firma Authenticode.' ScreenCast_V01.01.05.apk ScreenCast_Receiver_V01.01.05.exe SHA256SUMS.txt

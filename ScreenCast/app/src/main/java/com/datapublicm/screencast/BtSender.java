@@ -8,7 +8,8 @@ final class BtSender implements Closeable {
  final Handler main=new Handler(Looper.getMainLooper());
  final Object lock=new Object();final BluetoothSocket socket;final Runnable ready;final java.util.function.Consumer<String> failed;
  volatile boolean closed=false,connected=false;volatile byte[] frame;
- final Runnable timeout=()->{if(!connected&&!closed){failed.accept("Bluetooth: tiempo de conexion agotado");close();}};
+ final Runnable timeout=this::expire;
+ void expire(){if(!connected&&!closed){failed.accept("Bluetooth: tiempo de conexion agotado");close();}}
  BtSender(BluetoothDevice device,String code,Runnable ok,java.util.function.Consumer<String> err)throws IOException{
   ready=ok;failed=err;socket=device.createRfcommSocketToServiceRecord(SPP);main.postDelayed(timeout,30000);
   new Thread(()->run(code),"ScreenCast Bluetooth").start();

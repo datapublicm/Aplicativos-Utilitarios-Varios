@@ -1,8 +1,6 @@
 name: ScreenCast Windows receiver
 on:
-  push:
-    branches: ['build/ScreenCast_V01.01.05']
-    paths: ['ScreenCast/**', '.github/workflows/screencast-windows.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

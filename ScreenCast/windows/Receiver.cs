@@ -21,7 +21,7 @@ sealed class Receiver : Form {
  readonly Button start=new Button(),stop=new Button(),refresh=new Button(),full=new Button();
  readonly PictureBox video=new PictureBox();readonly FlowLayoutPanel bar=new FlowLayoutPanel();
  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
- readonly object gate=new object();SerialPort port;Bitmap latest;volatile bool stopping;string message="Sin conexión";Thread worker;bool fullscreen;
+ readonly object gate=new object();SerialPort port;Bitmap latest;volatile bool stopping;volatile string message="Sin conexión";Thread worker;bool fullscreen;
  public Receiver(){
   Text="ScreenCast V01.01.05 — Bluetooth";Size=new Size(970,710);MinimumSize=new Size(660,470);StartPosition=FormStartPosition.CenterScreen;
   BackColor=Color.FromArgb(246,249,254);Font=new Font("Segoe UI",10);
