@@ -1,7 +1,7 @@
 name: ScreenCast APK
 on:
   push:
-    branches: ['build/ScreenCast_V01.01.04']
+    branches: ['build/ScreenCast_V01.01.05']
     paths: ['ScreenCast/**', '.github/workflows/screencast-apk.yml']
 permissions:
   contents: read
@@ -31,17 +31,21 @@ jobs:
           mkdir -p /tmp/screencast-tests
           javac -d /tmp/screencast-tests ScreenCast/app/src/main/java/com/datapublicm/screencast/LocalServer.java ScreenCast/tests/LocalServerTest.java
           java -cp /tmp/screencast-tests com.datapublicm.screencast.LocalServerTest
+      - name: Verify Bluetooth protocol
+        run: |
+          javac -d /tmp/screencast-tests ScreenCast/app/src/main/java/com/datapublicm/screencast/BtProtocol.java ScreenCast/tests/BtProtocolTest.java
+          java -cp /tmp/screencast-tests com.datapublicm.screencast.BtProtocolTest
       - name: Compile
         working-directory: ScreenCast
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK
         run: |
-          cp ScreenCast/app/build/outputs/apk/debug/app-debug.apk ScreenCast_V01.01.04.apk
-          unzip -tq ScreenCast_V01.01.04.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose ScreenCast_V01.01.04.apk
-          python3 -c "import zipfile; z=zipfile.ZipFile('ScreenCast_V01.01.04.apk'); a={n.split('/')[1] for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')}; print('ABIs:', sorted(a)); assert a=={'arm64-v8a','armeabi-v7a'}; print('APK bytes:', __import__('os').path.getsize('ScreenCast_V01.01.04.apk'))"
-          sha256sum ScreenCast_V01.01.04.apk
+          cp ScreenCast/app/build/outputs/apk/debug/app-debug.apk ScreenCast_V01.01.05.apk
+          unzip -tq ScreenCast_V01.01.05.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose ScreenCast_V01.01.05.apk
+          python3 -c "import zipfile; z=zipfile.ZipFile('ScreenCast_V01.01.05.apk'); a={n.split('/')[1] for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')}; print('ABIs:', sorted(a)); assert a=={'arm64-v8a','armeabi-v7a'}; print('APK bytes:', __import__('os').path.getsize('ScreenCast_V01.01.05.apk'))"
+          sha256sum ScreenCast_V01.01.05.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ScreenCast_V01.01.04
-          path: ScreenCast_V01.01.04.apk
+          name: ScreenCast_V01.01.05
+          path: ScreenCast_V01.01.05.apk

@@ -1,0 +1,26 @@
+name: ScreenCast Windows receiver
+on:
+  push:
+    branches: ['build/ScreenCast_V01.01.05']
+    paths: ['ScreenCast/**', '.github/workflows/screencast-windows.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Windows receiver
+        shell: powershell
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /platform:anycpu /optimize+ /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /out:ScreenCast_Receiver_V01.01.05.exe ScreenCast/windows/Receiver.cs
+          if ($LASTEXITCODE -ne 0) { throw "Compilation failed" }
+          $p = Start-Process -FilePath (Resolve-Path ScreenCast_Receiver_V01.01.05.exe).Path -ArgumentList '--test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Protocol test failed: $($p.ExitCode)" }
+          Write-Host "Windows receiver handshake, invalid code, JPEG frame and length validation passed"
+          Get-FileHash ScreenCast_Receiver_V01.01.05.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScreenCast_Receiver_V01.01.05
+          path: ScreenCast_Receiver_V01.01.05.exe
