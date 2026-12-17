@@ -4,7 +4,7 @@ import android.os.*;
 import java.io.*;
 import java.util.*;
 final class BtSender implements Closeable {
- static final UUID SPP=UUID.fromString("00001101-0000-1000-8000-00805f9b34fb");
+ static final UUID SPP=UUID.fromString("8bb4d6a1-7d2d-4d8c-8ed0-6bc8341e9d74");
  final Handler main=new Handler(Looper.getMainLooper());
  final Object lock=new Object();final BluetoothSocket socket;final Runnable ready;final java.util.function.Consumer<String> failed;
  volatile boolean closed=false,connected=false;volatile byte[] frame;

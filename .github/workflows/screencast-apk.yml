@@ -1,7 +1,7 @@
 name: ScreenCast APK
 on:
   push:
-    branches: ['build/ScreenCast_V01.01.05']
+    branches: ['build/ScreenCast_V01.01.06']
     paths: ['ScreenCast/**', '.github/workflows/screencast-apk.yml']
 permissions:
   contents: read
@@ -40,15 +40,15 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK
         run: |
-          cp ScreenCast/app/build/outputs/apk/debug/app-debug.apk ScreenCast_V01.01.05.apk
-          unzip -tq ScreenCast_V01.01.05.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose ScreenCast_V01.01.05.apk
-          python3 -c "import zipfile; z=zipfile.ZipFile('ScreenCast_V01.01.05.apk'); a={n.split('/')[1] for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')}; print('ABIs:', sorted(a)); assert a=={'arm64-v8a','armeabi-v7a'}; print('APK bytes:', __import__('os').path.getsize('ScreenCast_V01.01.05.apk'))"
-          sha256sum ScreenCast_V01.01.05.apk
+          cp ScreenCast/app/build/outputs/apk/debug/app-debug.apk ScreenCast_V01.01.06.apk
+          unzip -tq ScreenCast_V01.01.06.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose ScreenCast_V01.01.06.apk
+          python3 -c "import zipfile; z=zipfile.ZipFile('ScreenCast_V01.01.06.apk'); a={n.split('/')[1] for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')}; print('ABIs:', sorted(a)); assert a=={'arm64-v8a','armeabi-v7a'}; print('APK bytes:', __import__('os').path.getsize('ScreenCast_V01.01.06.apk'))"
+          sha256sum ScreenCast_V01.01.06.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ScreenCast_V01.01.05
-          path: ScreenCast_V01.01.05.apk
+          name: ScreenCast_V01.01.06
+          path: ScreenCast_V01.01.06.apk
 
   windows:
     runs-on: windows-latest
@@ -59,16 +59,17 @@ jobs:
         run: |
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           $source = (Resolve-Path 'ScreenCast\windows\Receiver.cs').Path
-          & $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /out:ScreenCast_Receiver_V01.01.05.exe $source
+          $native = (Resolve-Path 'ScreenCast\windows\NativeBluetooth.cs').Path
+          & $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /out:ScreenCast_Receiver_V01.01.06.exe $source $native
           if ($LASTEXITCODE -ne 0) { throw "Compilation failed" }
-          $p = Start-Process -FilePath (Resolve-Path ScreenCast_Receiver_V01.01.05.exe).Path -ArgumentList '--test' -Wait -PassThru
+          $p = Start-Process -FilePath (Resolve-Path ScreenCast_Receiver_V01.01.06.exe).Path -ArgumentList '--test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Protocol test failed: $($p.ExitCode)" }
-          Write-Host "Windows receiver handshake, invalid code, JPEG frame and length validation passed"
-          Get-FileHash ScreenCast_Receiver_V01.01.05.exe -Algorithm SHA256
+          Write-Host "Windows receiver native structure layout, handshake, invalid code, JPEG frame and length validation passed"
+          Get-FileHash ScreenCast_Receiver_V01.01.06.exe -Algorithm SHA256
       - uses: actions/upload-artifact@v4
         with:
-          name: ScreenCast_Receiver_V01.01.05
-          path: ScreenCast_Receiver_V01.01.05.exe
+          name: ScreenCast_Receiver_V01.01.06
+          path: ScreenCast_Receiver_V01.01.06.exe
 
   publish:
     needs: [build, windows]
@@ -78,11 +79,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: ScreenCast_V01.01.05
+          name: ScreenCast_V01.01.06
           path: dist
       - uses: actions/download-artifact@v4
         with:
-          name: ScreenCast_Receiver_V01.01.05
+          name: ScreenCast_Receiver_V01.01.06
           path: dist
       - name: Publish versioned binaries
         env:
@@ -90,5 +91,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cd dist
-          sha256sum ScreenCast_V01.01.05.apk ScreenCast_Receiver_V01.01.05.exe > SHA256SUMS.txt
-          gh release create ScreenCast-V01.01.05 --target "$GITHUB_SHA" --title 'ScreenCast V01.01.05' --notes 'Bluetooth RFCOMM experimental, receptor Windows portátil. Se conservan Internet y Wi-Fi local. Prueba física pendiente. EXE sin firma Authenticode.' ScreenCast_V01.01.05.apk ScreenCast_Receiver_V01.01.05.exe SHA256SUMS.txt
+          sha256sum ScreenCast_V01.01.06.apk ScreenCast_Receiver_V01.01.06.exe > SHA256SUMS.txt
+          gh release create ScreenCast-V01.01.06 --target "$GITHUB_SHA" --title 'ScreenCast V01.01.06' --notes 'Bluetooth RFCOMM nativo sin COM, receptor Windows portátil. Se conservan Internet y Wi-Fi local. Prueba física pendiente. EXE sin firma Authenticode.' ScreenCast_V01.01.06.apk ScreenCast_Receiver_V01.01.06.exe SHA256SUMS.txt

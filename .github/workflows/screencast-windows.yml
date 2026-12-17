@@ -13,13 +13,14 @@ jobs:
         run: |
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           $source = (Resolve-Path 'ScreenCast\windows\Receiver.cs').Path
-          & $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /out:ScreenCast_Receiver_V01.01.05.exe $source
+          $native = (Resolve-Path 'ScreenCast\windows\NativeBluetooth.cs').Path
+          & $csc /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /out:ScreenCast_Receiver_V01.01.06.exe $source $native
           if ($LASTEXITCODE -ne 0) { throw "Compilation failed" }
-          $p = Start-Process -FilePath (Resolve-Path ScreenCast_Receiver_V01.01.05.exe).Path -ArgumentList '--test' -Wait -PassThru
+          $p = Start-Process -FilePath (Resolve-Path ScreenCast_Receiver_V01.01.06.exe).Path -ArgumentList '--test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Protocol test failed: $($p.ExitCode)" }
           Write-Host "Windows receiver handshake, invalid code, JPEG frame and length validation passed"
-          Get-FileHash ScreenCast_Receiver_V01.01.05.exe -Algorithm SHA256
+          Get-FileHash ScreenCast_Receiver_V01.01.06.exe -Algorithm SHA256
       - uses: actions/upload-artifact@v4
         with:
-          name: ScreenCast_Receiver_V01.01.05
-          path: ScreenCast_Receiver_V01.01.05.exe
+          name: ScreenCast_Receiver_V01.01.06
+          path: ScreenCast_Receiver_V01.01.06.exe
