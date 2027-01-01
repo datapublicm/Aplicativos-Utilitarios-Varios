@@ -2,7 +2,7 @@ name: ClipBoard APK
 on:
   push:
     branches:
-      - 'build/ClipBoard_V01.01.06'
+      - '0102_ClipBoard_Dev_V01.01.07'
     paths:
       - 'ClipBoard/**'
       - '.github/workflows/clipboard-apk.yml'
@@ -22,12 +22,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Android SDK
-        run: |
-          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
-          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] || [ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
-          fi
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
       - name: Verify classification and archive schema
         run: |
           mkdir -p /tmp/clip-tests
@@ -43,11 +40,11 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK
         run: |
-          cp ClipBoard/app/build/outputs/apk/debug/app-debug.apk ClipBoard_V01.01.06.apk
-          unzip -t ClipBoard_V01.01.06.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose ClipBoard_V01.01.06.apk
-          sha256sum ClipBoard_V01.01.06.apk
+          cp ClipBoard/app/build/outputs/apk/debug/app-debug.apk ClipBoard_V01.01.07.apk
+          unzip -t ClipBoard_V01.01.07.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ClipBoard_V01.01.07.apk
+          sha256sum ClipBoard_V01.01.07.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ClipBoard_V01.01.06
-          path: ClipBoard_V01.01.06.apk
+          name: ClipBoard_V01.01.07
+          path: ClipBoard_V01.01.07.apk

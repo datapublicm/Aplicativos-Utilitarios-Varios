@@ -31,7 +31,7 @@ final class ClipCapture {
             if("ClipBoard:historial".contentEquals(metadata.getLabel()==null?"":metadata.getLabel()))return reject(context,"skipped");
             PersistableBundle flags=metadata.getExtras();
             if(flags!=null&&flags.getBoolean("android.content.extra.IS_SENSITIVE",false))return reject(context,"skipped");
-            if("poll".equals(source)&&stamp==prefs.getLong("last_observed",Long.MIN_VALUE))return false;
+            if(stamp==prefs.getLong("last_observed",Long.MIN_VALUE))return false;
             ClipData clip=clipboard.getPrimaryClip();
             if(clip==null||clip.getItemCount()==0)return reject(context,"unavailable");
             ClipDescription desc=clip.getDescription();

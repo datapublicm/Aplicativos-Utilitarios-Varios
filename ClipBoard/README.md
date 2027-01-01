@@ -12,3 +12,5 @@ V01.01.04: servicio en primer plano con notificación y desactivación explícit
 V01.01.05: historial inicial, grupos y subgrupos locales, selección múltiple, detección por dominio, guardado manual/automático configurable, búsqueda y movimiento. La migración SQLite conserva clips existentes. Limpiar historial no elimina los guardados. Sin nuevos permisos ni red.
 
 V01.01.06: diseño verde, inicio compacto, exportación listado/TXT/CSV/XLSX/clipjson, almacenamiento mediante selector Android, compartir archivos mediante URI temporal, importación desde selector o ACTION_SEND, vista previa, destino y duplicados por contenido. Sin permisos de red. Se conserva esquema v2 y captura V01.01.05.
+
+V01.01.07: teclado claro en español, eliminación y movimiento selectivo de historial, regreso de configuración, ZIP recursivo multicarpetas, validación previa de formatos estructurados y ZIP. Se conserva el esquema de datos v2. Los listados legibles sin estructura no se importan como archivo de registros.
