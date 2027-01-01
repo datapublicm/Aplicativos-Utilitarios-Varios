@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.datapublic.fileorganizer'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.datapublic.fileorganizer'
+        minSdk 26
+        targetSdk 34
+        versionCode 10101
+        versionName '01.01.01'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
