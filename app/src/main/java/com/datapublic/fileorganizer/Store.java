@@ -23,7 +23,7 @@ final class Store extends SQLiteOpenHelper {
     static String clean(String name){name=name.replaceAll("[/\\\\\\p{Cntrl}]","_").trim();return name.isEmpty()||name.equals(".")||name.equals("..")?"Archivo":name;}
     String unique(long p,String name,long except){String base=clean(name),result=base;int x=2;while(true){List<Item> l=list("parent=? AND name=? AND id!=?",Long.toString(p),result,Long.toString(except));if(l.isEmpty())return result;int dot=base.lastIndexOf('.');result=dot>0?base.substring(0,dot)+" ("+(x++)+")"+base.substring(dot):base+" ("+(x++)+")";}}
     synchronized long folder(long parent,String name){ContentValues v=new ContentValues();v.put("parent",parent);v.put("name",unique(parent,name,-1));v.put("folder",1);v.put("date",System.currentTimeMillis());return getWritableDatabase().insertOrThrow("items",null,v);}
-    synchronized void receive(Uri uri,String source)throws IOException{
+    void receive(Uri uri,String source)throws IOException{
         String name=null;try(Cursor c=context.getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())name=c.getString(0);}catch(Exception ignored){}
         if(name==null)name=uri.getLastPathSegment();if(name==null)name="Archivo";
         String key=UUID.randomUUID().toString();File f=new File(objects,key);boolean done=false;
