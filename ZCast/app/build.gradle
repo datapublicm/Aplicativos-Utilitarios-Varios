@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'com.datapublicm.zcast'
  compileSdk 35
- defaultConfig { applicationId 'com.datapublicm.zcast'; minSdk 29; targetSdk 34; versionCode 10106; versionName '01.01.06'; ndk { abiFilters 'arm64-v8a' } }
+ defaultConfig { applicationId 'com.datapublicm.zcast'; minSdk 29; targetSdk 34; versionCode 10107; versionName '01.01.07'; ndk { abiFilters 'arm64-v8a' } }
  buildTypes {
   release {
    minifyEnabled true
