@@ -2,12 +2,14 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'com.datapublicm.zcast'
  compileSdk 35
- defaultConfig { applicationId 'com.datapublicm.zcast'; minSdk 29; targetSdk 34; versionCode 10102; versionName '01.01.02'; ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' } }
+ defaultConfig { applicationId 'com.datapublicm.zcast'; minSdk 29; targetSdk 34; versionCode 10103; versionName '01.01.03'; ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies {
  implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
  implementation 'io.github.webrtc-sdk:android:137.7151.03'
+ implementation 'androidx.media3:media3-transformer:1.5.1'
+ implementation 'androidx.media3:media3-effect:1.5.1'
  implementation 'androidx.appcompat:appcompat:1.7.0'
  implementation 'androidx.mediarouter:mediarouter:1.7.0'
  implementation 'com.google.android.gms:play-services-cast-framework:21.5.0'

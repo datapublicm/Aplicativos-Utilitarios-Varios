@@ -1,7 +1,7 @@
 name: ZCast APK
 on:
   push:
-    branches: ['0402_ZCast_Dev_V01.01.02']
+    branches: ['0402_ZCast_Dev_V01.01.03']
     paths: ['ZCast/**', '.github/workflows/zcast-apk.yml']
   workflow_dispatch:
 permissions:
@@ -37,13 +37,13 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - name: Validate APK
         run: |
-          cp ZCast/app/build/outputs/apk/debug/app-debug.apk ZCast_V01.01.02.apk
-          unzip -tq ZCast_V01.01.02.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ZCast_V01.01.02.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ZCast_V01.01.02.apk | head -10
-          sha256sum ZCast_V01.01.02.apk
+          cp ZCast/app/build/outputs/apk/debug/app-debug.apk ZCast_V01.01.03.apk
+          unzip -tq ZCast_V01.01.03.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ZCast_V01.01.03.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ZCast_V01.01.03.apk | head -10
+          sha256sum ZCast_V01.01.03.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ZCast_V01.01.02
-          path: ZCast_V01.01.02.apk
+          name: ZCast_V01.01.03
+          path: ZCast_V01.01.03.apk
 
