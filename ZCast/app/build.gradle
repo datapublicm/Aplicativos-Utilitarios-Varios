@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'com.datapublicm.zcast'
  compileSdk 35
- defaultConfig { applicationId 'com.datapublicm.zcast'; minSdk 29; targetSdk 34; versionCode 10108; versionName '01.01.08'; ndk { abiFilters 'arm64-v8a' } }
+ defaultConfig { applicationId 'com.datapublicm.zcast'; minSdk 29; targetSdk 34; versionCode 10109; versionName '01.01.09'; ndk { abiFilters 'arm64-v8a' } }
  buildTypes {
   release {
    minifyEnabled true
@@ -19,7 +19,7 @@ dependencies {
  implementation 'androidx.media3:media3-transformer:1.5.1'
  implementation 'androidx.media3:media3-effect:1.5.1'
  implementation 'androidx.appcompat:appcompat:1.7.0'
- implementation 'androidx.mediarouter:mediarouter:1.7.0'
- implementation 'com.google.android.gms:play-services-cast-framework:21.5.0'
+ implementation 'androidx.mediarouter:mediarouter:1.8.0-beta01'
+ implementation 'com.google.android.gms:play-services-cast-framework:22.1.0'
 }
 

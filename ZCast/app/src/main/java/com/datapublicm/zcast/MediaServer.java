@@ -7,6 +7,7 @@ import java.util.concurrent.*;
 final class MediaServer implements Closeable {
  private final ServerSocket server=new ServerSocket();
  private final ExecutorService workers=Executors.newFixedThreadPool(4);
+ private final Map<Socket,Long> streams=new HashMap<>();
  private final Set<Socket> clients=Collections.synchronizedSet(new HashSet<>());
  private final String token=UUID.randomUUID().toString().replace("-","");
  private volatile boolean running=true;
@@ -18,8 +19,9 @@ final class MediaServer implements Closeable {
  String url(){return "http://"+server.getInetAddress().getHostAddress()+":"+server.getLocalPort()+"/"+token+"/";}
  String media(){return url()+mediaPath();}
  String mediaPath(){String ext=mime.equals("video/mp4")?".mp4":mime.equals("audio/mpeg")?".mp3":mime.equals("image/jpeg")?".jpg":"";return "media-"+revision+ext;}
- synchronized void select(File f,String type){revision++;command("none",0);file=f;mime=type;link="";position=duration=0;playing=ended=false;lastReport=0;}
- void selectLink(String url){if(!validLink(url))throw new IllegalArgumentException("Usa un enlace HTTP o HTTPS");revision++;link=url;file=null;mime="";position=duration=0;playing=ended=false;}
+ synchronized void select(File f,String type){closeStreams();revision++;command("none",0);file=f;mime=type;link="";position=duration=0;playing=ended=false;lastReport=0;}
+ synchronized void selectLink(String url){if(!validLink(url))throw new IllegalArgumentException("Usa un enlace HTTP o HTTPS");closeStreams();revision++;link=url;file=null;mime="";position=duration=0;playing=ended=false;}
+ private synchronized void closeStreams(){for(Socket s:streams.keySet())try{s.close();}catch(IOException ignored){}streams.clear();}
  static boolean validLink(String s){try{URI u=new URI(s);return ("https".equalsIgnoreCase(u.getScheme())||"http".equalsIgnoreCase(u.getScheme()))&&u.getHost()!=null&&u.getUserInfo()==null;}catch(Exception e){return false;}}
  static String extractLink(String text){if(validLink(text.trim()))return text.trim();java.util.regex.Matcher m=java.util.regex.Pattern.compile("https?://[^\\s<>\\x22\\x27]+",java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);while(m.find()){String u=m.group().replaceFirst("[.,;!]+$","");while(u.endsWith(")")&&u.chars().filter(c->c==')').count()>u.chars().filter(c->c=='(').count())u=u.substring(0,u.length()-1);if(validLink(u))return u;}return "";}
  void accept(){while(running)try{Socket s=server.accept();s.setSoTimeout(10000);synchronized(clients){if(!running||clients.size()>=8){s.close();continue;}clients.add(s);}workers.execute(()->serve(s));}catch(Exception e){if(running)close();}}
@@ -31,10 +33,10 @@ final class MediaServer implements Closeable {
   else if(a[1].equals(path+"command")){LocalServer.response(out,"200 OK","text/plain",command.getBytes(StandardCharsets.UTF_8));}
   else if(a[1].startsWith(path+"report?")){try{String[] v=a[1].substring((path+"report?").length()).split("&");position=Math.max(0,Long.parseLong(v[0]));duration=Math.max(0,Long.parseLong(v[1]));playing="1".equals(v[2]);ended="1".equals(v[3]);lastReport=System.currentTimeMillis();}catch(Exception ignored){}LocalServer.response(out,"200 OK","text/plain",new byte[0]);}
   else if(a[1].equals(path+"state")){String content=link.isEmpty()?mime+"\n"+(file==null?"":file.getName()+"#"+revision):"link\n"+link;LocalServer.response(out,"200 OK","text/plain; charset=utf-8",content.getBytes(StandardCharsets.UTF_8));}
-  else if(a[1].split("\\?",2)[0].equals(path+"media")||a[1].startsWith(path+"media-")){File f;String type; synchronized(this){f=file;type=mime;if(a[1].startsWith(path+"media-")&&!a[1].split("\\?",2)[0].equals(path+mediaPath())){LocalServer.response(out,"410 Gone","text/plain",new byte[0]);return;}}if(f==null||!f.isFile()){LocalServer.response(out,"404 Not Found","text/plain",new byte[0]);return;}
+  else if(a[1].split("\\?",2)[0].equals(path+"media")||a[1].startsWith(path+"media-")){File f;String type; synchronized(this){f=file;type=mime;if(a[1].startsWith(path+"media-")&&!a[1].split("\\?",2)[0].equals(path+mediaPath())){LocalServer.response(out,"410 Gone","text/plain",new byte[0]);return;}if(f!=null&&f.isFile())streams.put(s,revision);}if(f==null||!f.isFile()){LocalServer.response(out,"404 Not Found","text/plain",new byte[0]);return;}
    try(RandomAccessFile rf=new RandomAccessFile(f,"r")){long length=rf.length();long[] bounds=range(range,length);if(bounds==null){LocalServer.write(out,"HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */"+length+"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");out.flush();return;}long begin=bounds[0],end=bounds[1],count=end-begin+1;DiagnosticLog.event("HTTP media "+(head?"HEAD":"GET")+" status="+(range==null?200:206)+" offset="+begin+" bytes="+count);LocalServer.write(out,"HTTP/1.1 "+(range==null?"200 OK":"206 Partial Content")+"\r\nContent-Type: "+type+"\r\nContent-Length: "+count+"\r\nAccept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\ntransferMode.dlna.org: Streaming\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n"+(range==null?"":"Content-Range: bytes "+begin+"-"+end+"/"+length+"\r\n")+"\r\n");if(!head){rf.seek(begin);byte[] buf=new byte[65536];while(count>0){int n=rf.read(buf,0,(int)Math.min(buf.length,count));if(n<0)break;out.write(buf,0,n);count-=n;}}out.flush();}}
   else LocalServer.response(out,"404 Not Found","text/plain",new byte[0]);
- }catch(Exception e){DiagnosticLog.failure("HTTP media transfer",e);}finally{clients.remove(s);}}
+ }catch(Exception e){DiagnosticLog.failure("HTTP media transfer",e);}finally{synchronized(this){streams.remove(s);}clients.remove(s);}}
  static long[] range(String r,long n){if(n<=0)return null;if(r==null)return new long[]{0,n-1};try{if(!r.matches("bytes=[0-9]*-[0-9]*"))return null;String[] p=r.substring(6).split("-",-1);long b,e;if(p[0].isEmpty()){long suffix=Long.parseLong(p[1]);if(suffix<=0)return null;b=Math.max(0,n-suffix);e=n-1;}else{b=Long.parseLong(p[0]);e=p[1].isEmpty()?n-1:Math.min(n-1,Long.parseLong(p[1]));}return b>=0&&b<=e&&b<n?new long[]{b,e}:null;}catch(Exception ex){return null;}}
  public void close(){running=false;try{server.close();}catch(IOException ignored){}synchronized(clients){for(Socket s:clients)try{s.close();}catch(IOException ignored){}clients.clear();}workers.shutdownNow();}
 }
