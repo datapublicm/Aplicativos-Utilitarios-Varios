@@ -6,3 +6,6 @@
 # Keep SSDP discovery, XML parser and Activity routing unchanged by R8.
 -keep class com.datapublicm.zcast.Dlna** { *; }
 -keep class com.datapublicm.zcast.MainActivity { *; }
+
+# Preserve Cast route provider discovery and callbacks.
+-keep class androidx.mediarouter.** { *; }

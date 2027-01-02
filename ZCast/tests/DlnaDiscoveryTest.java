@@ -23,6 +23,16 @@ public class DlnaDiscoveryTest {
    check(devices.stream().anyMatch(d->d.name.equals("Smart TV")&&d.av.getPath().equals("/control/a")),"First TV and URLBase");
    check(devices.stream().anyMatch(d->d.name.equals("Second TV")&&d.av.getPath().equals("/control/b")),"Second TV and URLBase");
    check(!Dlna.safe(new URL("http://192.0.2.1/other"),peer),"Reject foreign endpoint");
+   String legacyRoot="<root xmlns='urn:schemas-upnp-org:device-1-0'>"+renderer("uuid:legacy","Legacy TV","/legacy")+"</root>";
+   Dlna.Device legacy=Dlna.parseLegacy(new URL(base+"/desc"),peer,new ByteArrayInputStream(legacyRoot.getBytes(StandardCharsets.UTF_8)));
+   check(legacy!=null&&legacy.name.equals("Legacy TV")&&legacy.av.getPath().equals("/legacy"),"Original parser");
+   ArrayList<Dlna.Device> previous=new ArrayList<>(Arrays.asList(legacy));
+   check(Dlna.updateDiscovered(previous,Collections.emptyList())&&previous.get(0)==legacy,"Empty scan preserves prior device");
+   List<Dlna.Device> combined=Dlna.merge(Arrays.asList(legacy),devices);
+   check(combined.size()==3&&combined.get(0)==legacy,"Original results first; extended scan adds devices");
+   check(Dlna.merge(Arrays.asList(legacy),Arrays.asList(legacy)).size()==1,"Duplicate removed");
+   check(!Dlna.updateDiscovered(previous,combined)&&previous.size()==3,"Fresh scan updates cache");
+   System.out.println("Original parser, primary/expanded merge, empty scan retention passed");
    System.out.println("DLNA discovery: alternative SSDP target, two renderers, embedded devices, duplicate replies and invalid descriptions passed");
   }finally{http.stop(0);}
  }

@@ -1,7 +1,7 @@
 name: ZCast APK
 on:
   push:
-    branches: ['0402_ZCast_Dev_V01.01.07']
+    branches: ['0402_ZCast_Dev_V01.01.08']
     paths: ['ZCast/**', '.github/workflows/zcast-apk.yml']
   workflow_dispatch:
 permissions:
@@ -39,27 +39,27 @@ jobs:
         run: gradle --no-daemon :app:assembleRelease
       - name: Validate APK
         run: |
-          cp ZCast/app/build/outputs/apk/release/app-release.apk ZCast_V01.01.07.apk
-          unzip -tq ZCast_V01.01.07.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ZCast_V01.01.07.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ZCast_V01.01.07.apk | head -10
+          cp ZCast/app/build/outputs/apk/release/app-release.apk ZCast_V01.01.08.apk
+          unzip -tq ZCast_V01.01.08.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ZCast_V01.01.08.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ZCast_V01.01.08.apk | head -10
           test -s ZCast/app/build/outputs/mapping/release/mapping.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ZCast_V01.01.07.apk > /tmp/zcast-badging.txt
-          grep -F "name='com.datapublicm.zcast' versionCode='10107' versionName='01.01.07'" /tmp/zcast-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ZCast_V01.01.08.apk > /tmp/zcast-badging.txt
+          grep -F "name='com.datapublicm.zcast' versionCode='10108' versionName='01.01.08'" /tmp/zcast-badging.txt
           grep -F "native-code: 'arm64-v8a'" /tmp/zcast-badging.txt
           ! grep -q 'application-debuggable' /tmp/zcast-badging.txt
           python3 - <<'PYTHON'
           import os, zipfile
-          with zipfile.ZipFile("ZCast_V01.01.07.apk") as z:
+          with zipfile.ZipFile("ZCast_V01.01.08.apk") as z:
               libs = [n for n in z.namelist() if n.startswith("lib/") and n.endswith(".so")]
               assert libs and all(n.startswith("lib/arm64-v8a/") for n in libs), libs
               assert "lib/arm64-v8a/libjingle_peerconnection_so.so" in libs
-              assert os.path.getsize("ZCast_V01.01.07.apk") < 36647974
-              print("Optimized APK size:", os.path.getsize("ZCast_V01.01.07.apk"), "bytes")
+              assert os.path.getsize("ZCast_V01.01.08.apk") < 36647974
+              print("Optimized APK size:", os.path.getsize("ZCast_V01.01.08.apk"), "bytes")
           PYTHON
-          sha256sum ZCast_V01.01.07.apk
+          sha256sum ZCast_V01.01.08.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ZCast_V01.01.07
-          path: ZCast_V01.01.07.apk
+          name: ZCast_V01.01.08
+          path: ZCast_V01.01.08.apk
 
