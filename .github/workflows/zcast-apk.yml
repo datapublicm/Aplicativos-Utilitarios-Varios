@@ -1,7 +1,7 @@
 name: ZCast APK
 on:
   push:
-    branches: ['0402_ZCast_Dev_V01.01.01']
+    branches: ['0402_ZCast_Dev_V01.01.02']
     paths: ['ZCast/**', '.github/workflows/zcast-apk.yml']
   workflow_dispatch:
 permissions:
@@ -28,20 +28,22 @@ jobs:
       - name: Test local casting and media
         run: |
           mkdir -p /tmp/zcast
-          javac -d /tmp/zcast ZCast/app/src/main/java/com/datapublicm/zcast/LocalServer.java ZCast/app/src/main/java/com/datapublicm/zcast/MediaServer.java ZCast/tests/*.java
+          javac -d /tmp/zcast ZCast/app/src/main/java/com/datapublicm/zcast/LocalServer.java ZCast/app/src/main/java/com/datapublicm/zcast/MediaServer.java ZCast/app/src/main/java/com/datapublicm/zcast/Dlna.java ZCast/tests/*.java
           java -cp /tmp/zcast com.datapublicm.zcast.LocalServerTest
           java -cp /tmp/zcast com.datapublicm.zcast.MediaServerTest
+          java -cp /tmp/zcast com.datapublicm.zcast.DlnaTest
       - name: Compile APK
         working-directory: ZCast
         run: gradle --no-daemon :app:assembleDebug
       - name: Validate APK
         run: |
-          cp ZCast/app/build/outputs/apk/debug/app-debug.apk ZCast_V01.01.01.apk
-          unzip -tq ZCast_V01.01.01.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ZCast_V01.01.01.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ZCast_V01.01.01.apk | head -10
-          sha256sum ZCast_V01.01.01.apk
+          cp ZCast/app/build/outputs/apk/debug/app-debug.apk ZCast_V01.01.02.apk
+          unzip -tq ZCast_V01.01.02.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ZCast_V01.01.02.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ZCast_V01.01.02.apk | head -10
+          sha256sum ZCast_V01.01.02.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ZCast_V01.01.01
-          path: ZCast_V01.01.01.apk
+          name: ZCast_V01.01.02
+          path: ZCast_V01.01.02.apk
+
