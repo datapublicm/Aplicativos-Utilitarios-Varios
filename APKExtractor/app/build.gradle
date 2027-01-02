@@ -1,0 +1,9 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+ namespace 'com.datapublicm.apkextractor'
+ compileSdk 35
+ defaultConfig { applicationId 'com.datapublicm.apkextractor'; minSdk 26; targetSdk 35; versionCode 10101; versionName '01.01.01' }
+ buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'androidx.core:core:1.13.1' }

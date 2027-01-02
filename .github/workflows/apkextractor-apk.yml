@@ -1,0 +1,54 @@
+name: APK Extractor APK
+on:
+  push:
+    branches: ['0502_APKExtractor_Dev_V01.01.01']
+    paths: ['APKExtractor/**', '.github/workflows/apkextractor-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Test export engine
+        run: |
+          mkdir -p /tmp/extractor
+          javac -d /tmp/extractor APKExtractor/app/src/main/java/com/datapublicm/apkextractor/ExportEngine.java APKExtractor/tests/ExportEngineTest.java
+          java -cp /tmp/extractor com.datapublicm.apkextractor.ExportEngineTest
+      - name: Android SDK
+        run: |
+          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] || [ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+      - name: Compile APK
+        working-directory: APKExtractor
+        run: gradle --no-daemon :app:assembleRelease
+      - name: Verify APK and permissions
+        run: |
+          cp APKExtractor/app/build/outputs/apk/release/app-release.apk APKExtractor_V01.01.01.apk
+          unzip -tq APKExtractor_V01.01.01.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs APKExtractor_V01.01.01.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging APKExtractor_V01.01.01.apk > /tmp/badging
+          grep -F "name='com.datapublicm.apkextractor' versionCode='10101' versionName='01.01.01'" /tmp/badging
+          grep -F "targetSdkVersion:'35'" /tmp/badging
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions APKExtractor_V01.01.01.apk > /tmp/permissions
+          cat /tmp/permissions
+          grep -F "android.permission.QUERY_ALL_PACKAGES" /tmp/permissions
+          ! grep -E 'android.permission.(INTERNET|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE|REQUEST_INSTALL_PACKAGES|REQUEST_DELETE_PACKAGES)' /tmp/permissions
+          ! grep -q 'application-debuggable' /tmp/badging
+          stat -c 'APK size: %s bytes' APKExtractor_V01.01.01.apk
+          sha256sum APKExtractor_V01.01.01.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APKExtractor_V01.01.01
+          path: APKExtractor_V01.01.01.apk
