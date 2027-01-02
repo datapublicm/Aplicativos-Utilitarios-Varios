@@ -1,7 +1,7 @@
 name: ZCast APK
 on:
   push:
-    branches: ['0402_ZCast_Dev_V01.01.10']
+    branches: ['0402_ZCast_Dev_V01.01.11']
     paths: ['ZCast/**', '.github/workflows/zcast-apk.yml']
   workflow_dispatch:
 permissions:
@@ -28,39 +28,42 @@ jobs:
       - name: Test local casting and media
         run: |
           mkdir -p /tmp/zcast
-          javac -d /tmp/zcast ZCast/app/src/main/java/com/datapublicm/zcast/LocalServer.java ZCast/app/src/main/java/com/datapublicm/zcast/MediaServer.java ZCast/app/src/main/java/com/datapublicm/zcast/Dlna.java ZCast/app/src/main/java/com/datapublicm/zcast/DiagnosticLog.java ZCast/app/src/main/java/com/datapublicm/zcast/SsdpDiscovery.java ZCast/tests/*.java
+          curl --fail --silent --show-error --retry 3 https://repo.maven.apache.org/maven2/org/jmdns/jmdns/3.6.2/jmdns-3.6.2.jar -o /tmp/zcast/jmdns.jar
+          curl --fail --silent --show-error --retry 3 https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.7/slf4j-api-2.0.7.jar -o /tmp/zcast/slf4j.jar
+          javac -cp '/tmp/zcast/*' -d /tmp/zcast ZCast/app/src/main/java/com/datapublicm/zcast/LocalServer.java ZCast/app/src/main/java/com/datapublicm/zcast/MediaServer.java ZCast/app/src/main/java/com/datapublicm/zcast/Dlna.java ZCast/app/src/main/java/com/datapublicm/zcast/DiagnosticLog.java ZCast/app/src/main/java/com/datapublicm/zcast/SsdpDiscovery.java ZCast/app/src/main/java/com/datapublicm/zcast/ZeroconfDiscovery.java ZCast/tests/*.java
           java -cp /tmp/zcast com.datapublicm.zcast.LocalServerTest
           java -cp /tmp/zcast com.datapublicm.zcast.MediaServerTest
           java -cp /tmp/zcast com.datapublicm.zcast.DlnaTest
           java -cp /tmp/zcast com.datapublicm.zcast.DlnaDiscoveryTest
           java -cp /tmp/zcast com.datapublicm.zcast.ReplayTest
           java -cp /tmp/zcast com.datapublicm.zcast.MulticastDiscoveryTest
+          java -cp '/tmp/zcast:/tmp/zcast/*' com.datapublicm.zcast.ZeroconfTest
       - name: Compile APK
         working-directory: ZCast
         run: gradle --no-daemon :app:assembleRelease
       - name: Validate APK
         run: |
-          cp ZCast/app/build/outputs/apk/release/app-release.apk ZCast_V01.01.10.apk
-          unzip -tq ZCast_V01.01.10.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ZCast_V01.01.10.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ZCast_V01.01.10.apk | head -10
+          cp ZCast/app/build/outputs/apk/release/app-release.apk ZCast_V01.01.11.apk
+          unzip -tq ZCast_V01.01.11.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs ZCast_V01.01.11.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ZCast_V01.01.11.apk | head -10
           test -s ZCast/app/build/outputs/mapping/release/mapping.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ZCast_V01.01.10.apk > /tmp/zcast-badging.txt
-          grep -F "name='com.datapublicm.zcast' versionCode='10110' versionName='01.01.10'" /tmp/zcast-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ZCast_V01.01.11.apk > /tmp/zcast-badging.txt
+          grep -F "name='com.datapublicm.zcast' versionCode='10111' versionName='01.01.11'" /tmp/zcast-badging.txt
           grep -F "native-code: 'arm64-v8a'" /tmp/zcast-badging.txt
           ! grep -q 'application-debuggable' /tmp/zcast-badging.txt
           python3 - <<'PYTHON'
           import os, zipfile
-          with zipfile.ZipFile("ZCast_V01.01.10.apk") as z:
+          with zipfile.ZipFile("ZCast_V01.01.11.apk") as z:
               libs = [n for n in z.namelist() if n.startswith("lib/") and n.endswith(".so")]
               assert libs and all(n.startswith("lib/arm64-v8a/") for n in libs), libs
               assert "lib/arm64-v8a/libjingle_peerconnection_so.so" in libs
-              assert os.path.getsize("ZCast_V01.01.10.apk") < 36647974
-              print("Optimized APK size:", os.path.getsize("ZCast_V01.01.10.apk"), "bytes")
+              assert os.path.getsize("ZCast_V01.01.11.apk") < 36647974
+              print("Optimized APK size:", os.path.getsize("ZCast_V01.01.11.apk"), "bytes")
           PYTHON
-          sha256sum ZCast_V01.01.10.apk
+          sha256sum ZCast_V01.01.11.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ZCast_V01.01.10
-          path: ZCast_V01.01.10.apk
+          name: ZCast_V01.01.11
+          path: ZCast_V01.01.11.apk
 
